@@ -43,6 +43,8 @@ export const UserMenu = () => {
         .then((user) => setProviderId(user.providerId))
         .catch(() => setProviderId(null));
     }
+
+    console.log(session);
   }, [session?.user]);
 
   const handleLogout = async () => {
@@ -108,15 +110,15 @@ export const UserMenu = () => {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          className="relative h-9 w-9 rounded-full border p-0"
-          variant="ghost"
+          className="relative h-9 w-9 rounded-full p-0"
+          variant="default"
         >
-          <Avatar className="h-9 w-9">
+          <Avatar className="h-9 w-9 text-primary border-1 border-border bg-white">
             <AvatarImage
               alt={session?.user?.name || ""}
               src={session?.user?.image || ""}
             />
-            <AvatarFallback>{getUserInitials()}</AvatarFallback>
+            <AvatarFallback className="border-1 border-border">{getUserInitials()}</AvatarFallback>
           </Avatar>
         </Button>
       </DropdownMenuTrigger>

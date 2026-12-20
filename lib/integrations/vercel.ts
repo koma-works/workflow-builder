@@ -55,11 +55,18 @@ export type GetProjectParams = {
   teamId?: string;
 };
 
+type VercelEnvVarType =
+  | "plain"
+  | "secret"
+  | "sensitive"
+  | "encrypted"
+  | "system";
+
 type VercelEnvVariable = {
   id: string;
   key: string;
   value?: string;
-  type: "plain" | "secret" | "encrypted" | "system";
+  type: VercelEnvVarType;
   target: Array<"production" | "preview" | "development">;
 };
 
@@ -383,7 +390,7 @@ export async function getDecryptedEnvironmentVariable(
     id: string;
     key: string;
     value: string;
-    type: "plain" | "secret" | "encrypted" | "system";
+    type: VercelEnvVarType;
     target: Array<"production" | "preview" | "development">;
   };
   error?: string;
@@ -410,8 +417,7 @@ export async function getDecryptedEnvironmentVariable(
         id: env.id || "",
         key: env.key || "",
         value: env.value || "",
-        type:
-          (env.type as "plain" | "secret" | "encrypted" | "system") || "plain",
+        type: env.type || "plain",
         target:
           (env.target as Array<"production" | "preview" | "development">) || [],
       },
@@ -435,7 +441,7 @@ export async function getEnvironmentVariables(
     id: string;
     key: string;
     value: string;
-    type: "plain" | "secret" | "encrypted" | "system";
+    type: VercelEnvVarType;
     target: Array<"production" | "preview" | "development">;
   }>;
   error?: string;
@@ -500,8 +506,7 @@ export async function getEnvironmentVariables(
         id: env.id || "",
         key: env.key || "",
         value: env.value || "",
-        type:
-          (env.type as "plain" | "secret" | "encrypted" | "system") || "plain",
+        type: env.type || "plain",
         target:
           (env.target as Array<"production" | "preview" | "development">) || [],
       })),
@@ -521,7 +526,7 @@ export type CreateEnvironmentVariableParams = {
   key: string;
   value: string;
   target?: Array<"production" | "preview" | "development">;
-  type?: "plain" | "secret" | "encrypted";
+  type?: "plain" | "secret" | "sensitive" | "encrypted";
 };
 
 /**
@@ -535,7 +540,7 @@ export async function setEnvironmentVariable(
     id: string;
     key: string;
     value: string;
-    type: "plain" | "secret" | "encrypted" | "system";
+    type: VercelEnvVarType;
     target: Array<"production" | "preview" | "development">;
   };
   error?: string;
@@ -593,6 +598,18 @@ async function deleteExistingEnv(
   }
 }
 
+function toProjectEnvType(
+  type: CreateEnvironmentVariableParams["type"]
+): "plain" | "encrypted" | "sensitive" {
+  if (type === "plain") {
+    return "plain";
+  }
+  if (type === "secret" || type === "sensitive") {
+    return "sensitive";
+  }
+  return "encrypted";
+}
+
 async function createNewEnv(
   vercel: Vercel,
   params: CreateEnvironmentVariableParams
@@ -605,7 +622,7 @@ async function createNewEnv(
       key: params.key,
       value: params.value,
       target: params.target || ["production", "preview", "development"],
-      type: params.type || "encrypted",
+      type: toProjectEnvType(params.type),
     },
   });
 }
@@ -620,7 +637,7 @@ function formatEnvResponse(created: unknown) {
       id: typedEnv.id || "",
       key: typedEnv.key || "",
       value: typedEnv.value || "",
-      type: typedEnv.type || "secret",
+      type: typedEnv.type || "encrypted",
       target: typedEnv.target || [],
     },
   };

@@ -20,15 +20,7 @@ export const LEGACY_ACTION_MAPPINGS: Record<string, string> = {
   // Resend
   "Send Email": "resend/send-email",
 
-  // Linear
-  "Create Ticket": "linear/create-ticket",
-  "Find Issues": "linear/find-issues",
-
   // Slack
-  "Send Slack Message": "slack/send-message",
-
-  // v0
-  "Create Chat": "v0/create-chat",
-  "Send Message": "v0/send-message",
+  "Send Slack Message": "slack/send-message"
 };
 

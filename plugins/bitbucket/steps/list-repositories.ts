@@ -1,0 +1,149 @@
+import "server-only";
+
+import { fetchCredentials } from "@/lib/credential-fetcher";
+import { type StepInput, withStepLogging } from "@/lib/steps/step-handler";
+import { getErrorMessage } from "@/lib/utils";
+import type { BitbucketCredentials } from "../credentials";
+
+type ListRepositoriesResult =
+  | {
+      success: true;
+      data: {
+        repositories: Array<{
+          uuid: string;
+          slug: string;
+          name: string;
+          fullName: string;
+          description?: string;
+          isPrivate: boolean;
+          mainBranch?: string;
+          url: string;
+          updatedOn: string;
+        }>;
+        count: number;
+      };
+    }
+  | { success: false; error: { message: string } };
+
+export type ListRepositoriesCoreInput = {
+  workspace?: string;
+  query?: string;
+  pageLen?: number | string;
+};
+
+export type ListRepositoriesInput = StepInput &
+  ListRepositoriesCoreInput & {
+    integrationId?: string;
+  };
+
+async function stepHandler(
+  input: ListRepositoriesCoreInput,
+  credentials: BitbucketCredentials
+): Promise<ListRepositoriesResult> {
+  type BitbucketRepository = {
+    uuid: string;
+    slug: string;
+    name: string;
+    full_name: string;
+    description?: string;
+    is_private: boolean;
+    mainbranch?: { name: string } | null;
+    links: { html: { href: string } };
+    updated_on: string;
+  };
+
+  const token = credentials.BITBUCKET_API_TOKEN;
+  if (!token) {
+    return {
+      success: false,
+      error: {
+        message:
+          "BITBUCKET_API_TOKEN is not configured. Please add it in Project Integrations.",
+      },
+    };
+  }
+
+  const workspace = input.workspace || credentials.BITBUCKET_WORKSPACE;
+  if (!workspace) {
+    return {
+      success: false,
+      error: {
+        message:
+          "Workspace is required. Set it on the step or as the default workspace in the integration.",
+      },
+    };
+  }
+
+  const authorization = credentials.BITBUCKET_EMAIL
+    ? `Basic ${btoa(`${credentials.BITBUCKET_EMAIL}:${token}`)}`
+    : `Bearer ${token}`;
+
+  try {
+    const params = new URLSearchParams();
+    params.set("pagelen", String(Number(input.pageLen) || 25));
+    params.set("sort", "-updated_on");
+    if (input.query) {
+      params.set("q", `name ~ "${input.query.replaceAll('"', "")}"`);
+    }
+
+    const response = await fetch(
+      `https://api.bitbucket.org/2.0/repositories/${encodeURIComponent(workspace)}?${params.toString()}`,
+      {
+        method: "GET",
+        headers: { Accept: "application/json", Authorization: authorization },
+      }
+    );
+
+    if (!response.ok) {
+      const errorData = (await response.json().catch(() => ({}))) as {
+        error?: { message?: string };
+      };
+      return {
+        success: false,
+        error: {
+          message: errorData.error?.message || `HTTP ${response.status}`,
+        },
+      };
+    }
+
+    const body = (await response.json()) as { values: BitbucketRepository[] };
+    const repositories = body.values.map((repo) => ({
+      uuid: repo.uuid,
+      slug: repo.slug,
+      name: repo.name,
+      fullName: repo.full_name,
+      description: repo.description,
+      isPrivate: repo.is_private,
+      mainBranch: repo.mainbranch?.name,
+      url: repo.links.html.href,
+      updatedOn: repo.updated_on,
+    }));
+
+    return {
+      success: true,
+      data: { repositories, count: repositories.length },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        message: `Failed to list repositories: ${getErrorMessage(error)}`,
+      },
+    };
+  }
+}
+
+export async function listRepositoriesStep(
+  input: ListRepositoriesInput
+): Promise<ListRepositoriesResult> {
+  "use step";
+
+  const credentials = input.integrationId
+    ? await fetchCredentials(input.integrationId)
+    : {};
+
+  return withStepLogging(input, () => stepHandler(input, credentials));
+}
+listRepositoriesStep.maxRetries = 0;
+
+export const _integrationType = "bitbucket";

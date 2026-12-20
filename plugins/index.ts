@@ -15,11 +15,15 @@
  */
 
 import "./ai-gateway";
+import "./bitbucket";
 import "./blob";
 import "./clerk";
+import "./confluence";
 import "./fal";
 import "./firecrawl";
 import "./github";
+import "./google-chat";
+import "./jira";
 import "./linear";
 import "./perplexity";
 import "./resend";

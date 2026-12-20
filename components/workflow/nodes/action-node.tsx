@@ -36,6 +36,7 @@ import { findActionById, getIntegration } from "@/plugins";
 // Helper to get display name for AI model
 const getModelDisplayName = (modelId: string): string => {
   const modelNames: Record<string, string> = {
+    "anthropic/claude-opus-5.5": "Claude Opus 5.5",
     "gpt-5": "GPT-5",
     "openai/gpt-5.1-instant": "GPT-5.1 Instant",
     "openai/gpt-5.1-codex": "GPT-5.1 Codex",

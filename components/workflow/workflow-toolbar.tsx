@@ -1467,18 +1467,7 @@ export const WorkflowToolbar = ({ workflowId }: WorkflowToolbarProps) => {
             workflowId={workflowId}
           />
           <div className="flex items-center gap-2">
-            {!workflowId && (
-              <>
-                <GitHubStarsButton />
-                <DeployButton />
-              </>
-            )}
-            {workflowId && !state.isOwner && (
-              <DuplicateButton
-                isDuplicating={state.isDuplicating}
-                onDuplicate={actions.handleDuplicate}
-              />
-            )}
+         
             <UserMenu />
           </div>
         </div>

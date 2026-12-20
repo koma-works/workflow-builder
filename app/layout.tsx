@@ -17,9 +17,9 @@ import { mono, sans } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
-  title: "AI Workflow Builder - Visual Workflow Automation",
+  title: "Workflows - Factory",
   description:
-    "Build powerful AI-driven workflow automations with a visual, node-based editor. Built with Next.js and React Flow.",
+    "Internal software factory utilities",
 };
 
 export const viewport: Viewport = {
@@ -46,7 +46,7 @@ function LayoutContent({ children }: { children: ReactNode }) {
 
 const RootLayout = ({ children }: RootLayoutProps) => (
   <html lang="en" suppressHydrationWarning>
-    <body className={cn(sans.variable, mono.variable, "antialiased")}>
+    <body suppressHydrationWarning className={cn(sans.variable, mono.variable, "antialiased")}>
       <ThemeProvider
         attribute="class"
         defaultTheme="system"
@@ -58,14 +58,10 @@ const RootLayout = ({ children }: RootLayoutProps) => (
             <OverlayProvider>
               <Suspense
                 fallback={
-                  <GitHubStarsProvider stars={null}>
-                    <LayoutContent>{children}</LayoutContent>
-                  </GitHubStarsProvider>
+                  <div>Loading...</div>
                 }
               >
-                <GitHubStarsLoader>
-                  <LayoutContent>{children}</LayoutContent>
-                </GitHubStarsLoader>
+                <LayoutContent>{children}</LayoutContent>
               </Suspense>
               <Toaster />
               <GlobalModals />

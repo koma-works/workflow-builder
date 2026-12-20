@@ -325,7 +325,7 @@ Example: If user says "connect node A to node B", output:
     }
 
     const result = streamText({
-      model: "openai/gpt-5.1-instant",
+      model: "anthropic/claude-opus-5.5",
       system: getSystemPrompt(),
       prompt: userPrompt,
     });

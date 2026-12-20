@@ -1,0 +1,9 @@
+packages:
+  - '.'
+# pnpm 11+ blocks dependency build scripts unless they are approved here.
+# Without this, `pnpm install` fails on Vercel with ERR_PNPM_IGNORED_BUILDS.
+allowBuilds:
+  '@swc/core': true
+  cbor-extract: true
+  esbuild: true
+  sharp: true
