@@ -1,5 +1,15 @@
 import { relations } from "drizzle-orm";
-import { boolean, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  type AnyPgColumn,
+  boolean,
+  index,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
+import type { GroupRole } from "../groups-shared";
 import type { IntegrationType } from "../types/integration";
 import { generateId } from "../utils/id";
 
@@ -14,6 +24,12 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").notNull(),
   // Anonymous user tracking
   isAnonymous: boolean("is_anonymous").default(false),
+  // Group the user is currently working in (new workflows go here).
+  // Not managed by better-auth.
+  activeGroupId: text("active_group_id").references(
+    (): AnyPgColumn => groups.id,
+    { onDelete: "set null" }
+  ),
 });
 
 export const sessions = pgTable("sessions", {
@@ -91,6 +107,12 @@ export const integrations = pgTable("integrations", {
     .references(() => users.id),
   name: text("name").notNull(),
   type: text("type").notNull().$type<IntegrationType>(),
+  // When set, the connection belongs to this group: every member can use it
+  // and the group's owners/admins manage it. userId is then just the creator.
+  // If the group is deleted, the connection falls back to its creator.
+  groupId: text("group_id").references((): AnyPgColumn => groups.id, {
+    onDelete: "set null",
+  }),
   // biome-ignore lint/suspicious/noExplicitAny: JSONB type - encrypted credentials stored as JSON
   config: jsonb("config").notNull().$type<any>(),
   // Whether this integration was created via OAuth (managed by app) vs manual entry
@@ -157,11 +179,91 @@ export const apiKeys = pgTable("api_keys", {
     .notNull()
     .references(() => users.id),
   name: text("name"), // Optional label for the API key
+  // When set, the key belongs to this group and can trigger webhooks of any
+  // workflow shared with the group. Deleted together with the group.
+  groupId: text("group_id").references((): AnyPgColumn => groups.id, {
+    onDelete: "cascade",
+  }),
   keyHash: text("key_hash").notNull(), // Store hashed version of the key
   keyPrefix: text("key_prefix").notNull(), // Store first few chars for display (e.g., "wf_abc...")
   createdAt: timestamp("created_at").notNull().defaultNow(),
   lastUsedAt: timestamp("last_used_at"),
 });
+
+// Groups (tenants). Users can belong to many groups, and workflows and
+// integrations can be shared with many groups.
+
+export const groups = pgTable("groups", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => generateId()),
+  name: text("name").notNull(),
+  // Secret token used in the invite link. Separate from the id so it can be
+  // rotated (revoking old links) without changing the group.
+  inviteToken: text("invite_token").notNull().unique(),
+  // Logo stored inline (base64) to avoid needing blob storage
+  logoData: text("logo_data"),
+  logoMimeType: text("logo_mime_type"),
+  createdBy: text("created_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull().default("member").$type<GroupRole>(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.groupId, table.userId] }),
+    index("group_members_user_id_idx").on(table.userId),
+  ]
+);
+
+// Workflows shared with groups
+export const workflowGroups = pgTable(
+  "workflow_groups",
+  {
+    workflowId: text("workflow_id")
+      .notNull()
+      .references(() => workflows.id, { onDelete: "cascade" }),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workflowId, table.groupId] }),
+    index("workflow_groups_group_id_idx").on(table.groupId),
+  ]
+);
+
+// Integrations (connections) shared with groups
+export const integrationGroups = pgTable(
+  "integration_groups",
+  {
+    integrationId: text("integration_id")
+      .notNull()
+      .references(() => integrations.id, { onDelete: "cascade" }),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.integrationId, table.groupId] }),
+    index("integration_groups_group_id_idx").on(table.groupId),
+  ]
+);
 
 // Relations
 export const workflowExecutionsRelations = relations(
@@ -185,4 +287,7 @@ export type NewWorkflowExecution = typeof workflowExecutions.$inferInsert;
 export type WorkflowExecutionLog = typeof workflowExecutionLogs.$inferSelect;
 export type NewWorkflowExecutionLog = typeof workflowExecutionLogs.$inferInsert;
 export type ApiKey = typeof apiKeys.$inferSelect;
+export type Group = typeof groups.$inferSelect;
+export type NewGroup = typeof groups.$inferInsert;
+export type GroupMember = typeof groupMembers.$inferSelect;
 export type NewApiKey = typeof apiKeys.$inferInsert;

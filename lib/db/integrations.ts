@@ -3,6 +3,10 @@ import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import type { IntegrationConfig, IntegrationType } from "../types/integration";
+import {
+  accessibleIntegrationCondition,
+  manageableIntegrationCondition,
+} from "./groups";
 import { db } from "./index";
 import { integrations, type NewIntegration } from "./schema";
 
@@ -98,6 +102,8 @@ function decryptConfig(encryptedConfig: string): Record<string, unknown> {
 export type DecryptedIntegration = {
   id: string;
   userId: string;
+  // Set when the connection belongs to a group
+  groupId: string | null;
   name: string;
   type: IntegrationType;
   config: IntegrationConfig;
@@ -107,13 +113,14 @@ export type DecryptedIntegration = {
 };
 
 /**
- * Get all integrations for a user, optionally filtered by type
+ * Get all integrations the user can use (their own plus those shared with
+ * one of their groups), optionally filtered by type
  */
 export async function getIntegrations(
   userId: string,
   type?: IntegrationType
 ): Promise<DecryptedIntegration[]> {
-  const conditions = [eq(integrations.userId, userId)];
+  const conditions = [accessibleIntegrationCondition(userId)];
 
   if (type) {
     conditions.push(eq(integrations.type, type));
@@ -131,7 +138,9 @@ export async function getIntegrations(
 }
 
 /**
- * Get a single integration by ID
+ * Get a single integration by ID. Only for users who manage it (the owner of
+ * a personal connection, or a group owner/admin for a group connection),
+ * because the result includes the decrypted credentials.
  */
 export async function getIntegration(
   integrationId: string,
@@ -141,7 +150,10 @@ export async function getIntegration(
     .select()
     .from(integrations)
     .where(
-      and(eq(integrations.id, integrationId), eq(integrations.userId, userId))
+      and(
+        eq(integrations.id, integrationId),
+        manageableIntegrationCondition(userId)
+      )
     )
     .limit(1);
 
@@ -184,7 +196,8 @@ export async function createIntegration(
   userId: string,
   name: string,
   type: IntegrationType,
-  config: IntegrationConfig
+  config: IntegrationConfig,
+  groupId: string | null = null
 ): Promise<DecryptedIntegration> {
   const encryptedConfig = encryptConfig(config);
 
@@ -192,6 +205,7 @@ export async function createIntegration(
     .insert(integrations)
     .values({
       userId,
+      groupId,
       name,
       type,
       config: encryptedConfig,
@@ -231,7 +245,10 @@ export async function updateIntegration(
     .update(integrations)
     .set(updateData)
     .where(
-      and(eq(integrations.id, integrationId), eq(integrations.userId, userId))
+      and(
+        eq(integrations.id, integrationId),
+        manageableIntegrationCondition(userId)
+      )
     )
     .returning();
 
@@ -255,7 +272,10 @@ export async function deleteIntegration(
   const result = await db
     .delete(integrations)
     .where(
-      and(eq(integrations.id, integrationId), eq(integrations.userId, userId))
+      and(
+        eq(integrations.id, integrationId),
+        manageableIntegrationCondition(userId)
+      )
     )
     .returning();
 
@@ -293,7 +313,8 @@ export function extractIntegrationIds(
 
 /**
  * Validate that all integration IDs in workflow nodes either:
- * 1. Belong to the specified user, or
+ * 1. Can be used by the specified user (owned, or shared with one of the
+ *    user's groups), or
  * 2. Don't exist (deleted integrations - stale references are allowed)
  *
  * This prevents users from accessing other users' credentials by embedding
@@ -312,17 +333,28 @@ export async function validateWorkflowIntegrations(
     return { valid: true };
   }
 
-  // Query for ALL integrations with these IDs (regardless of user)
-  // to check if any belong to other users
+  // All integrations with these IDs that still exist
   const existingIntegrations = await db
-    .select({ id: integrations.id, userId: integrations.userId })
+    .select({ id: integrations.id })
     .from(integrations)
     .where(inArray(integrations.id, integrationIds));
 
-  // Find integrations that exist but belong to a different user
+  // Those the user is allowed to use
+  const usable = await db
+    .select({ id: integrations.id })
+    .from(integrations)
+    .where(
+      and(
+        inArray(integrations.id, integrationIds),
+        accessibleIntegrationCondition(userId)
+      )
+    );
+  const usableIds = new Set(usable.map((i) => i.id));
+
+  // Integrations that exist but the user has no access to
   // (deleted integrations won't appear here, which is fine)
   const invalidIds = existingIntegrations
-    .filter((i) => i.userId !== userId)
+    .filter((i) => !usableIds.has(i.id))
     .map((i) => i.id);
 
   if (invalidIds.length > 0) {

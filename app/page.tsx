@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
-import { authClient, useSession } from "@/lib/auth-client";
+import { useSession } from "@/lib/auth-client";
 import {
   currentWorkflowNameAtom,
   edgesAtom,
@@ -54,15 +54,16 @@ const Home = () => {
 
   // Update page title when workflow name changes
   useEffect(() => {
-    document.title = `${currentWorkflowName} - AI Workflow Builder`;
+    document.title = `${currentWorkflowName}`;
   }, [currentWorkflowName]);
 
-  // Helper to create anonymous session if needed
-  const ensureSession = useCallback(async () => {
-    if (!session) {
-      await authClient.signIn.anonymous();
-      await new Promise((resolve) => setTimeout(resolve, 100));
+  // Registration is invite-only, so there is no anonymous fallback anymore
+  const ensureSession = useCallback(() => {
+    if (!session?.user) {
+      toast.error("Sign in to create a workflow");
+      return false;
     }
+    return true;
   }, [session]);
 
   // Handler to add the first node (replaces the "add" node)
@@ -102,14 +103,15 @@ const Home = () => {
       if (realNodes.length === 0 || hasCreatedWorkflowRef.current) {
         return;
       }
+      if (!ensureSession()) {
+        return;
+      }
       hasCreatedWorkflowRef.current = true;
 
       try {
-        await ensureSession();
-
         // Create workflow with all real nodes
         const newWorkflow = await api.workflow.create({
-          name: "Untitled Workflow",
+          name: "Workflow",
           description: "",
           nodes: realNodes,
           edges,

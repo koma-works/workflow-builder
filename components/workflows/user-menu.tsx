@@ -1,13 +1,24 @@
 "use client";
 
-import { Key, LogOut, Moon, Plug, Settings, Sun } from "lucide-react";
+import {
+  Check,
+  Key,
+  LogOut,
+  Moon,
+  Plug,
+  Settings,
+  Sun,
+  Users,
+} from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   AuthDialog,
   isSingleProviderSignInInitiated,
 } from "@/components/auth/dialog";
 import { ApiKeysOverlay } from "@/components/overlays/api-keys-overlay";
+import { GroupLogo, GroupsOverlay } from "@/components/overlays/groups-overlay";
 import { IntegrationsOverlay } from "@/components/overlays/integrations-overlay";
 import { useOverlay } from "@/components/overlays/overlay-provider";
 import { SettingsOverlay } from "@/components/overlays/settings-overlay";
@@ -30,7 +41,7 @@ import { api } from "@/lib/api-client";
 import { signOut, useSession } from "@/lib/auth-client";
 
 export const UserMenu = () => {
-  const { data: session, isPending } = useSession();
+  const { data: session, isPending, refetch: refetchSession } = useSession();
   const { theme, setTheme } = useTheme();
   const { open: openOverlay } = useOverlay();
   const [providerId, setProviderId] = useState<string | null>(null);
@@ -46,6 +57,26 @@ export const UserMenu = () => {
 
     console.log(session);
   }, [session?.user]);
+
+  const groups = session?.groups ?? [];
+  const activeGroup =
+    groups.find((g) => g.id === session?.activeGroupId) ?? null;
+
+  const handleSwitchGroup = async (groupId: string) => {
+    if (groupId === activeGroup?.id) {
+      return;
+    }
+    try {
+      await api.group.setActive(groupId);
+      await refetchSession();
+      const name = groups.find((g) => g.id === groupId)?.name;
+      toast.success(`Switched to ${name ?? "group"}`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to switch group"
+      );
+    }
+  };
 
   const handleLogout = async () => {
     await signOut();
@@ -109,18 +140,35 @@ export const UserMenu = () => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          className="relative h-9 w-9 rounded-full p-0"
-          variant="default"
-        >
-          <Avatar className="h-9 w-9 text-primary border-1 border-border bg-white">
-            <AvatarImage
-              alt={session?.user?.name || ""}
-              src={session?.user?.image || ""}
+        {activeGroup ? (
+          // Working inside a group: show its logo so it's clear where new
+          // workflows go
+          <Button
+            className="relative h-9 w-9 overflow-hidden rounded-full border border-border bg-white p-0"
+            title={`Working in ${activeGroup.name}`}
+            variant="default"
+          >
+            <GroupLogo
+              className="size-9 rounded-full text-sm"
+              group={activeGroup}
             />
-            <AvatarFallback className="border-1 border-border">{getUserInitials()}</AvatarFallback>
-          </Avatar>
-        </Button>
+          </Button>
+        ) : (
+          <Button
+            className="relative h-12 w-12 rounded-full p-0"
+            variant="default"
+          >
+            <Avatar className="h-12 w-12 border-1 border-border bg-white text-primary">
+              <AvatarImage
+                alt={session?.user?.name || ""}
+                src={session?.user?.image || ""}
+              />
+              <AvatarFallback className="border-1 border-border">
+                {getUserInitials()}
+              </AvatarFallback>
+            </Avatar>
+          </Button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>
@@ -134,6 +182,24 @@ export const UserMenu = () => {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {groups.length > 0 && (
+          <>
+            <DropdownMenuLabel className="text-muted-foreground text-xs">
+              Working in
+            </DropdownMenuLabel>
+            {groups.map((group) => (
+              <DropdownMenuItem
+                key={group.id}
+                onClick={() => handleSwitchGroup(group.id)}
+              >
+                <GroupLogo className="size-5" group={group} />
+                <span className="flex-1 truncate">{group.name}</span>
+                {group.id === activeGroup?.id && <Check className="size-4" />}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+          </>
+        )}
         {!isOAuthUser && (
           <DropdownMenuItem onClick={() => openOverlay(SettingsOverlay)}>
             <Settings className="size-4" />
@@ -143,6 +209,10 @@ export const UserMenu = () => {
         <DropdownMenuItem onClick={() => openOverlay(IntegrationsOverlay)}>
           <Plug className="size-4" />
           <span>Connections</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => openOverlay(GroupsOverlay)}>
+          <Users className="size-4" />
+          <span>Groups</span>
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => openOverlay(ApiKeysOverlay)}>
           <Key className="size-4" />

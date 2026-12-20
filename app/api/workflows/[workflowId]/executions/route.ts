@@ -2,6 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { accessibleWorkflowCondition } from "@/lib/db/groups";
 import { workflowExecutions, workflows } from "@/lib/db/schema";
 
 export async function GET(
@@ -22,7 +23,7 @@ export async function GET(
     const workflow = await db.query.workflows.findFirst({
       where: and(
         eq(workflows.id, workflowId),
-        eq(workflows.userId, session.user.id)
+        accessibleWorkflowCondition(session.user.id)
       ),
     });
 

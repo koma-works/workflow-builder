@@ -36,6 +36,27 @@
       "when": 1765834764376,
       "tag": "0004_real_wither",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797728389557,
+      "tag": "0005_groups_multi_tenancy",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797730120147,
+      "tag": "0006_active_group",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797730366070,
+      "tag": "0007_group_owned_credentials",
+      "breakpoints": true
     }
   ]
 }

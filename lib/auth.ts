@@ -1,12 +1,20 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { anonymous, genericOAuth } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
+import { APIError } from "better-auth/api";
+import { customSession, genericOAuth } from "better-auth/plugins";
 import { isAiGatewayManagedKeysEnabled } from "./ai-gateway/config";
 import { db } from "./db";
 import {
+  addUserToGroup,
+  countUsers,
+  getGroupByInviteToken,
+  INVITE_COOKIE_NAME,
+  listGroupsForUser,
+  resolveActiveGroupId,
+  setActiveGroup,
+} from "./db/groups";
+import {
   accounts,
-  integrations,
   sessions,
   users,
   verifications,
@@ -15,6 +23,7 @@ import {
   workflowExecutionsRelations,
   workflows,
 } from "./db/schema";
+import { groupLogoUrl, type SessionGroup } from "./groups-shared";
 
 // Construct schema object for drizzle adapter
 const schema = {
@@ -52,49 +61,36 @@ function getBaseURL() {
   return "http://localhost:3000";
 }
 
+type HookContext = {
+  getCookie?: (key: string) => string | null | undefined;
+  headers?: Headers;
+} | null;
+
+/**
+ * Read the pending invite token. The invite page stores it in an httpOnly
+ * cookie before sign up, so it is present for both email sign up and the
+ * OAuth callback.
+ */
+function getInviteToken(ctx: HookContext): string | null {
+  const fromHelper = ctx?.getCookie?.(INVITE_COOKIE_NAME);
+  if (fromHelper) {
+    return fromHelper;
+  }
+  const cookieHeader = ctx?.headers?.get("cookie");
+  if (!cookieHeader) {
+    return null;
+  }
+  for (const part of cookieHeader.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === INVITE_COOKIE_NAME) {
+      return decodeURIComponent(rest.join("="));
+    }
+  }
+  return null;
+}
+
 // Build plugins array conditionally
 const plugins = [
-  anonymous({
-    async onLinkAccount(data) {
-      // When an anonymous user links to a real account, migrate their data
-      const fromUserId = data.anonymousUser.user.id;
-      const toUserId = data.newUser.user.id;
-
-      console.log(
-        `[Anonymous Migration] Migrating from user ${fromUserId} to ${toUserId}`
-      );
-
-      try {
-        // Migrate workflows
-        await db
-          .update(workflows)
-          .set({ userId: toUserId })
-          .where(eq(workflows.userId, fromUserId));
-
-        // Migrate workflow executions
-        await db
-          .update(workflowExecutions)
-          .set({ userId: toUserId })
-          .where(eq(workflowExecutions.userId, fromUserId));
-
-        // Migrate integrations
-        await db
-          .update(integrations)
-          .set({ userId: toUserId })
-          .where(eq(integrations.userId, fromUserId));
-
-        console.log(
-          `[Anonymous Migration] Successfully migrated data from ${fromUserId} to ${toUserId}`
-        );
-      } catch (error) {
-        console.error(
-          "[Anonymous Migration] Error migrating user data:",
-          error
-        );
-        throw error;
-      }
-    },
-  }),
   ...(process.env.VERCEL_CLIENT_ID
     ? [
         genericOAuth({
@@ -161,5 +157,56 @@ export const auth = betterAuth({
       enabled: !!process.env.GOOGLE_CLIENT_ID,
     },
   },
-  plugins,
+  plugins: [
+    ...plugins,
+    // Add the user's groups (with logo URLs) and the active group to the
+    // get-session response
+    customSession(async ({ user, session }) => {
+      const rows = await listGroupsForUser(user.id);
+      const groups: SessionGroup[] = rows.map((g) => ({
+        id: g.id,
+        name: g.name,
+        role: g.role,
+        logoUrl: g.hasLogo ? groupLogoUrl(g.id, g.updatedAt) : null,
+      }));
+      const activeGroupId = await resolveActiveGroupId(
+        user.id,
+        groups.map((g) => g.id)
+      );
+      return { user, session, groups, activeGroupId };
+    }),
+  ],
+  databaseHooks: {
+    user: {
+      create: {
+        // Registration is invite-only: a new account needs a valid group
+        // invite token. The very first account is allowed so the instance can
+        // be bootstrapped.
+        before: async (_user, ctx) => {
+          const token = getInviteToken(ctx as HookContext);
+          if (token && (await getGroupByInviteToken(token))) {
+            return;
+          }
+          if ((await countUsers()) === 0) {
+            return;
+          }
+          throw new APIError("FORBIDDEN", {
+            message:
+              "Registration is invite only. Ask a group admin for an invite link.",
+          });
+        },
+        after: async (user, ctx) => {
+          const token = getInviteToken(ctx as HookContext);
+          if (!token) {
+            return;
+          }
+          const group = await getGroupByInviteToken(token);
+          if (group) {
+            await addUserToGroup(group.id, user.id);
+            await setActiveGroup(user.id, group.id);
+          }
+        },
+      },
+    },
+  },
 });

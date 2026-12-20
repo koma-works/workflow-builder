@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { addWorkflowToActiveGroup } from "@/lib/db/groups";
 import { validateWorkflowIntegrations } from "@/lib/db/integrations";
 import { workflows } from "@/lib/db/schema";
 import { generateId } from "@/lib/utils/id";
@@ -84,6 +85,9 @@ export async function POST(request: Request) {
         userId: session.user.id,
       })
       .returning();
+
+    // New workflows belong to the group the user is working in
+    await addWorkflowToActiveGroup(newWorkflow.id, session.user.id);
 
     return NextResponse.json({
       ...newWorkflow,

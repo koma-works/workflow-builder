@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "active_group_id" text;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_active_group_id_groups_id_fk" FOREIGN KEY ("active_group_id") REFERENCES "public"."groups"("id") ON DELETE set null ON UPDATE no action;

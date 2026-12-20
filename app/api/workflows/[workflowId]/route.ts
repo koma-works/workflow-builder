@@ -2,6 +2,11 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import {
+  getAccessibleWorkflow,
+  getWorkflowAccess,
+  getWorkflowGroupIds,
+} from "@/lib/db/groups";
 import { validateWorkflowIntegrations } from "@/lib/db/integrations";
 import { workflows } from "@/lib/db/schema";
 
@@ -55,10 +60,13 @@ export async function GET(
       );
     }
 
-    const isOwner = session?.user?.id === workflow.userId;
+    const access = await getWorkflowAccess(workflow, session?.user?.id);
+    const isOwner = access === "owner";
+    // Owners and members of groups it is shared with can edit
+    const canEdit = access !== null;
 
-    // If not owner, check if workflow is public
-    if (!isOwner && workflow.visibility !== "public") {
+    // Without owner or group access, the workflow must be public
+    if (!canEdit && workflow.visibility !== "public") {
       return NextResponse.json(
         { error: "Workflow not found" },
         { status: 404 }
@@ -68,7 +76,7 @@ export async function GET(
     // For public workflows viewed by non-owners, sanitize sensitive data
     const responseData = {
       ...workflow,
-      nodes: isOwner
+      nodes: canEdit
         ? workflow.nodes
         : sanitizeNodesForPublicView(
             workflow.nodes as Record<string, unknown>[]
@@ -76,6 +84,8 @@ export async function GET(
       createdAt: workflow.createdAt.toISOString(),
       updatedAt: workflow.updatedAt.toISOString(),
       isOwner,
+      canEdit,
+      sharedGroupIds: canEdit ? await getWorkflowGroupIds(workflow.id) : [],
     };
 
     return NextResponse.json(responseData);
@@ -132,15 +142,10 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify ownership
-    const existingWorkflow = await db.query.workflows.findFirst({
-      where: and(
-        eq(workflows.id, workflowId),
-        eq(workflows.userId, session.user.id)
-      ),
-    });
+    // Owner, or member of a group the workflow is shared with
+    const accessible = await getAccessibleWorkflow(workflowId, session.user.id);
 
-    if (!existingWorkflow) {
+    if (!accessible) {
       return NextResponse.json(
         { error: "Workflow not found" },
         { status: 404 }
@@ -149,7 +154,15 @@ export async function PATCH(
 
     const body = await request.json();
 
-    // Validate that all integrationIds in nodes belong to the current user
+    // Only the owner can change who can see the workflow
+    if (body.visibility !== undefined && accessible.access !== "owner") {
+      return NextResponse.json(
+        { error: "Only the owner can change visibility" },
+        { status: 403 }
+      );
+    }
+
+    // Validate that the current user may use every integration in the nodes
     if (Array.isArray(body.nodes)) {
       const validation = await validateWorkflowIntegrations(
         body.nodes,
@@ -194,7 +207,8 @@ export async function PATCH(
       ...updatedWorkflow,
       createdAt: updatedWorkflow.createdAt.toISOString(),
       updatedAt: updatedWorkflow.updatedAt.toISOString(),
-      isOwner: true,
+      isOwner: accessible.access === "owner",
+      canEdit: true,
     });
   } catch (error) {
     console.error("Failed to update workflow:", error);
@@ -222,7 +236,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify ownership
+    // Verify ownership (only the owner can delete)
     const existingWorkflow = await db.query.workflows.findFirst({
       where: and(
         eq(workflows.id, workflowId),

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { IntegrationIcon } from "@/components/ui/integration-icon";
 import { Label } from "@/components/ui/label";
+import { OwnerSelect, useOwnerChoice } from "@/components/ui/owner-select";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   aiGatewayStatusAtom,
@@ -260,6 +261,7 @@ export function ConfigureConnectionOverlay({
   } | null>(null);
   const [name, setName] = useState("");
   const [config, setConfig] = useState<Record<string, string>>({});
+  const owner = useOwnerChoice();
 
   const updateConfig = (key: string, value: string) => {
     setConfig((prev) => ({ ...prev, [key]: value }));
@@ -272,6 +274,7 @@ export function ConfigureConnectionOverlay({
         name: name.trim(),
         type,
         config,
+        groupId: owner.groupId,
       });
       toast.success("Connection created");
       onSuccess?.(newIntegration.id);
@@ -455,6 +458,16 @@ export function ConfigureConnectionOverlay({
             value={name}
           />
         </div>
+
+        <OwnerSelect
+          choice={owner}
+          hint={
+            owner.groupId
+              ? "Every member of the group can use this connection. Only group owners and admins can see or change the credentials."
+              : "Only you can use this connection, unless you share it with a group."
+          }
+          id="connection-owner"
+        />
       </div>
     </Overlay>
   );

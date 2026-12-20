@@ -33,7 +33,12 @@ export const currentWorkflowIdAtom = atom<string | null>(null);
 export const currentWorkflowNameAtom = atom<string>("");
 export const currentWorkflowVisibilityAtom =
   atom<WorkflowVisibility>("private");
-export const isWorkflowOwnerAtom = atom<boolean>(true); // Whether current user owns this workflow
+// Whether the current user can edit this workflow: its owner, or a member of a
+// group it is shared with
+export const isWorkflowOwnerAtom = atom<boolean>(true);
+// Whether the current user created this workflow (can share, change
+// visibility and delete it)
+export const isWorkflowCreatorAtom = atom<boolean>(true);
 
 // UI state atoms
 export const propertiesPanelActiveTabAtom = atom<string>("properties");

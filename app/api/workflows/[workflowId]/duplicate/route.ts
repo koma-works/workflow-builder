@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { addWorkflowToActiveGroup, getWorkflowAccess } from "@/lib/db/groups";
 import { workflows } from "@/lib/db/schema";
 import { generateId } from "@/lib/utils/id";
 
@@ -92,10 +93,10 @@ export async function POST(
       );
     }
 
-    const isOwner = session.user.id === sourceWorkflow.userId;
+    const access = await getWorkflowAccess(sourceWorkflow, session.user.id);
 
-    // If not owner, check if workflow is public
-    if (!isOwner && sourceWorkflow.visibility !== "public") {
+    // Without owner or group access, the workflow must be public
+    if (!access && sourceWorkflow.visibility !== "public") {
       return NextResponse.json(
         { error: "Workflow not found" },
         { status: 404 }
@@ -143,6 +144,9 @@ export async function POST(
         visibility: "private", // Duplicated workflows are always private
       })
       .returning();
+
+    // New workflows belong to the group the user is working in
+    await addWorkflowToActiveGroup(newWorkflow.id, session.user.id);
 
     return NextResponse.json({
       ...newWorkflow,

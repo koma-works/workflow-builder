@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +23,12 @@ import {
 
 type AuthDialogProps = {
   children?: ReactNode;
+  /**
+   * Registration is invite-only. Set when the user arrived through a group
+   * invite link (the invite page stores the token first).
+   */
+  allowSignUp?: boolean;
+  defaultMode?: "signin" | "signup";
 };
 
 const VercelIcon = ({ className = "mr-2 h-3 w-3" }: { className?: string }) => (
@@ -138,6 +144,7 @@ const getButtonText = (loading: boolean, mode: "signin" | "signup") => {
 };
 
 type EmailFormProps = {
+  allowSignUp?: boolean;
   mode: "signin" | "signup";
   name: string;
   email: string;
@@ -152,6 +159,7 @@ type EmailFormProps = {
 };
 
 const EmailForm = ({
+  allowSignUp = false,
   mode,
   name,
   email,
@@ -214,15 +222,21 @@ const EmailForm = ({
     </form>
 
     <div className="flex justify-center">
-      <button
-        className="text-muted-foreground text-sm hover:text-foreground"
-        onClick={onToggleMode}
-        type="button"
-      >
-        {mode === "signin"
-          ? "Don't have an account? Sign up"
-          : "Already have an account? Sign in"}
-      </button>
+      {allowSignUp ? (
+        <button
+          className="text-muted-foreground text-sm hover:text-foreground"
+          onClick={onToggleMode}
+          type="button"
+        >
+          {mode === "signin"
+            ? "Don't have an account? Sign up"
+            : "Already have an account? Sign in"}
+        </button>
+      ) : (
+        <p className="text-center text-muted-foreground text-sm">
+          New accounts are invite only. Ask a group admin for an invite link.
+        </p>
+      )}
     </div>
   </div>
 );
@@ -442,6 +456,7 @@ const SingleProviderButton = ({
 };
 
 type EmailOnlyDialogProps = {
+  allowSignUp: boolean;
   children: ReactNode;
   open: boolean;
   mode: "signin" | "signup";
@@ -459,6 +474,7 @@ type EmailOnlyDialogProps = {
 };
 
 const EmailOnlyDialog = ({
+  allowSignUp,
   children,
   open,
   mode,
@@ -495,6 +511,7 @@ const EmailOnlyDialog = ({
       </DialogHeader>
 
       <EmailForm
+        allowSignUp={allowSignUp}
         email={email}
         error={error}
         loading={loading}
@@ -523,6 +540,7 @@ type MultiProviderDialogProps = EmailOnlyDialogProps & {
 };
 
 const MultiProviderDialog = ({
+  allowSignUp,
   children,
   open,
   mode,
@@ -591,6 +609,7 @@ const MultiProviderDialog = ({
 
           {enabledProviders.email && (
             <EmailForm
+              allowSignUp={allowSignUp}
               email={email}
               error={error}
               loading={loading}
@@ -610,9 +629,30 @@ const MultiProviderDialog = ({
   );
 };
 
-export const AuthDialog = ({ children }: AuthDialogProps) => {
+export const AuthDialog = ({
+  children,
+  allowSignUp = false,
+  defaultMode = "signin",
+}: AuthDialogProps) => {
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup">(
+    allowSignUp ? defaultMode : "signin"
+  );
+  // Sign up is also open before the first account exists (bootstrap)
+  const [registrationOpen, setRegistrationOpen] = useState(false);
+  const canSignUp = allowSignUp || registrationOpen;
+
+  useEffect(() => {
+    if (allowSignUp) {
+      return;
+    }
+    fetch("/api/registration")
+      .then((res) => res.json())
+      .then((data: { open?: boolean }) =>
+        setRegistrationOpen(data.open === true)
+      )
+      .catch(() => setRegistrationOpen(false));
+  }, [allowSignUp]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -650,6 +690,7 @@ export const AuthDialog = ({ children }: AuthDialogProps) => {
   if (singleProvider === "email") {
     return (
       <EmailOnlyDialog
+        allowSignUp={canSignUp}
         email={email}
         error={error}
         loading={loading}
@@ -671,6 +712,7 @@ export const AuthDialog = ({ children }: AuthDialogProps) => {
 
   return (
     <MultiProviderDialog
+      allowSignUp={canSignUp}
       email={email}
       enabledProviders={enabledProviders}
       error={error}

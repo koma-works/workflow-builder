@@ -17,6 +17,7 @@ import {
   Settings2,
   Trash2,
   Undo2,
+  Users,
 } from "lucide-react";
 import { nanoid } from "nanoid";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api-client";
-import { authClient, useSession } from "@/lib/auth-client";
+import { useSession } from "@/lib/auth-client";
 import { integrationsAtom } from "@/lib/integrations-store";
 import type { IntegrationType } from "@/lib/types/integration";
 import {
@@ -50,6 +51,7 @@ import {
   isExecutingAtom,
   isGeneratingAtom,
   isSavingAtom,
+  isWorkflowCreatorAtom,
   isWorkflowOwnerAtom,
   nodesAtom,
   propertiesPanelActiveTabAtom,
@@ -70,13 +72,12 @@ import {
   getIntegrationLabels,
 } from "@/plugins";
 import { Panel } from "../ai-elements/panel";
-import { DeployButton } from "../deploy-button";
-import { GitHubStarsButton } from "../github-stars-button";
 import { ConfigurationOverlay } from "../overlays/configuration-overlay";
 import { ConfirmOverlay } from "../overlays/confirm-overlay";
 import { ExportWorkflowOverlay } from "../overlays/export-workflow-overlay";
 import { MakePublicOverlay } from "../overlays/make-public-overlay";
 import { useOverlay } from "../overlays/overlay-provider";
+import { ShareGroupsOverlay } from "../overlays/share-groups-overlay";
 import { WorkflowIssuesOverlay } from "../overlays/workflow-issues-overlay";
 import { WorkflowIcon } from "../ui/workflow-icon";
 import { UserMenu } from "../workflows/user-menu";
@@ -638,6 +639,7 @@ function useWorkflowState() {
     currentWorkflowVisibilityAtom
   );
   const isOwner = useAtomValue(isWorkflowOwnerAtom);
+  const isCreator = useAtomValue(isWorkflowCreatorAtom);
   const router = useRouter();
   const [isSaving, setIsSaving] = useAtom(isSavingAtom);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useAtom(
@@ -692,6 +694,7 @@ function useWorkflowState() {
     workflowVisibility,
     setWorkflowVisibility,
     isOwner,
+    isCreator,
     router,
     isSaving,
     setIsSaving,
@@ -915,11 +918,10 @@ function useWorkflowActions(state: ReturnType<typeof useWorkflowState>) {
 
     setIsDuplicating(true);
     try {
-      // Auto-sign in as anonymous if user has no session
+      // Registration is invite-only, so a session is required
       if (!session?.user) {
-        await authClient.signIn.anonymous();
-        // Wait for session to be established
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        toast.error("Sign in to duplicate this workflow");
+        return;
       }
 
       const newWorkflow = await api.workflow.duplicate(currentWorkflowId);
@@ -1177,8 +1179,9 @@ function ToolbarActions({
         <DownloadButton actions={actions} state={state} />
       </ButtonGroup>
 
-      {/* Visibility Toggle */}
-      <VisibilityButton actions={actions} state={state} />
+      {/* Sharing and visibility are for the workflow's creator only */}
+      {state.isCreator && <ShareButton state={state} />}
+      {state.isCreator && <VisibilityButton actions={actions} state={state} />}
 
       <RunButtonGroup actions={actions} state={state} />
     </>
@@ -1256,6 +1259,36 @@ function DownloadButton({
       ) : (
         <Download className="size-4" />
       )}
+    </Button>
+  );
+}
+
+// Share with groups Button Component
+function ShareButton({
+  state,
+}: {
+  state: ReturnType<typeof useWorkflowState>;
+}) {
+  const { open: openOverlay } = useOverlay();
+
+  return (
+    <Button
+      className="border hover:bg-black/5 dark:hover:bg-white/5"
+      disabled={!state.currentWorkflowId || state.isGenerating}
+      onClick={() => {
+        if (state.currentWorkflowId) {
+          openOverlay(ShareGroupsOverlay, {
+            kind: "workflow" as const,
+            resourceId: state.currentWorkflowId,
+            resourceName: state.workflowName,
+          });
+        }
+      }}
+      size="icon"
+      title="Share with groups"
+      variant="secondary"
+    >
+      <Users className="size-4" />
     </Button>
   );
 }
@@ -1467,7 +1500,6 @@ export const WorkflowToolbar = ({ workflowId }: WorkflowToolbarProps) => {
             workflowId={workflowId}
           />
           <div className="flex items-center gap-2">
-         
             <UserMenu />
           </div>
         </div>

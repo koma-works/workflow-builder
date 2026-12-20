@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import {
+  canManageGroup,
+  getMembership,
+  listGroupsForUser,
+} from "@/lib/db/groups";
 import { createIntegration, getIntegrations } from "@/lib/db/integrations";
 import type {
   IntegrationConfig,
@@ -11,6 +16,12 @@ export type GetIntegrationsResponse = {
   name: string;
   type: IntegrationType;
   isManaged?: boolean;
+  // True when the user can see/edit the credentials: the owner of a personal
+  // connection, or an owner/admin of the group that owns it
+  isOwner: boolean;
+  // Group that owns the connection, if any
+  groupId: string | null;
+  groupName: string | null;
   createdAt: string;
   updatedAt: string;
   // Config is intentionally excluded for security
@@ -18,6 +29,8 @@ export type GetIntegrationsResponse = {
 
 export type CreateIntegrationRequest = {
   name?: string;
+  // Create the connection for a group (requires owner/admin in that group)
+  groupId?: string | null;
   type: IntegrationType;
   config: IntegrationConfig;
 };
@@ -32,7 +45,8 @@ export type CreateIntegrationResponse = {
 
 /**
  * GET /api/integrations
- * List all integrations for the authenticated user
+ * List all integrations the authenticated user can use: their own plus
+ * those shared with one of their groups
  */
 export async function GET(request: Request) {
   try {
@@ -53,6 +67,15 @@ export async function GET(request: Request) {
       typeFilter || undefined
     );
 
+    const userGroups = await listGroupsForUser(session.user.id);
+    const groupById = new Map(userGroups.map((g) => [g.id, g]));
+    const canManage = (integration: (typeof integrations)[number]) => {
+      if (integration.groupId) {
+        return canManageGroup(groupById.get(integration.groupId)?.role);
+      }
+      return integration.userId === session.user.id;
+    };
+
     // Return integrations without config for security
     const response: GetIntegrationsResponse = integrations.map(
       (integration) => ({
@@ -60,6 +83,11 @@ export async function GET(request: Request) {
         name: integration.name,
         type: integration.type,
         isManaged: integration.isManaged ?? false,
+        isOwner: canManage(integration),
+        groupId: integration.groupId,
+        groupName: integration.groupId
+          ? (groupById.get(integration.groupId)?.name ?? null)
+          : null,
         createdAt: integration.createdAt.toISOString(),
         updatedAt: integration.updatedAt.toISOString(),
       })
@@ -101,11 +129,23 @@ export async function POST(request: Request) {
       );
     }
 
+    const groupId = body.groupId || null;
+    if (
+      groupId &&
+      !canManageGroup(await getMembership(groupId, session.user.id))
+    ) {
+      return NextResponse.json(
+        { error: "Only group owners and admins can add group connections" },
+        { status: 403 }
+      );
+    }
+
     const integration = await createIntegration(
       session.user.id,
       body.name || "",
       body.type,
-      body.config
+      body.config,
+      groupId
     );
 
     const response: CreateIntegrationResponse = {

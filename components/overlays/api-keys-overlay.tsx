@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { OwnerSelect, useOwnerChoice } from "@/components/ui/owner-select";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmOverlay } from "./confirm-overlay";
 import { Overlay } from "./overlay";
@@ -18,6 +19,8 @@ type ApiKey = {
   createdAt: string;
   lastUsedAt: string | null;
   key?: string;
+  groupId?: string | null;
+  groupName?: string | null;
 };
 
 type ApiKeysOverlayProps = {
@@ -38,6 +41,7 @@ function CreateApiKeyOverlay({
   const { pop } = useOverlay();
   const [keyName, setKeyName] = useState("");
   const [creating, setCreating] = useState(false);
+  const owner = useOwnerChoice();
 
   const handleCreate = async () => {
     setCreating(true);
@@ -45,7 +49,10 @@ function CreateApiKeyOverlay({
       const response = await fetch("/api/api-keys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: keyName || null }),
+        body: JSON.stringify({
+          name: keyName || null,
+          groupId: owner.groupId,
+        }),
       });
 
       if (!response.ok) {
@@ -54,7 +61,12 @@ function CreateApiKeyOverlay({
       }
 
       const newKey = await response.json();
-      onCreated(newKey);
+      onCreated({
+        ...newKey,
+        groupName:
+          owner.managedGroups.find((g) => g.id === newKey.groupId)?.name ??
+          null,
+      });
       toast.success("API key created successfully");
       pop();
     } catch (error) {
@@ -83,6 +95,17 @@ function CreateApiKeyOverlay({
           onChange={(e) => setKeyName(e.target.value)}
           placeholder="e.g., Production, Testing"
           value={keyName}
+        />
+      </div>
+      <div className="mt-4">
+        <OwnerSelect
+          choice={owner}
+          hint={
+            owner.groupId
+              ? "Triggers webhooks of any workflow shared with this group. Group owners and admins can revoke it."
+              : "Triggers webhooks of workflows you own."
+          }
+          id="key-owner"
         />
       </div>
     </Overlay>
@@ -246,6 +269,11 @@ export function ApiKeysOverlay({ overlayId }: ApiKeysOverlayProps) {
                       </code>
                       {apiKey.name && (
                         <span className="truncate text-sm">{apiKey.name}</span>
+                      )}
+                      {apiKey.groupName && (
+                        <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">
+                          {apiKey.groupName}
+                        </span>
                       )}
                     </div>
                     <p className="mt-1 text-muted-foreground text-xs">

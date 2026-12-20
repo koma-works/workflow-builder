@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { start } from "workflow/api";
 import { db } from "@/lib/db";
+import { getWorkflowGroupIds } from "@/lib/db/groups";
 import { validateWorkflowIntegrations } from "@/lib/db/integrations";
 import { apiKeys, workflowExecutions, workflows } from "@/lib/db/schema";
 import { executeWorkflow } from "@/lib/workflow-executor.workflow";
@@ -11,7 +12,7 @@ import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow-store";
 // Validate API key and return the user ID if valid
 async function validateApiKey(
   authHeader: string | null,
-  workflowUserId: string
+  workflow: { id: string; userId: string }
 ): Promise<{ valid: boolean; error?: string; statusCode?: number }> {
   if (!authHeader) {
     return {
@@ -42,8 +43,12 @@ async function validateApiKey(
     return { valid: false, error: "Invalid API key", statusCode: 401 };
   }
 
-  // Verify the API key belongs to the workflow owner
-  if (apiKey.userId !== workflowUserId) {
+  // A personal key must belong to the workflow owner. A group key works for
+  // any workflow shared with that group.
+  const allowed = apiKey.groupId
+    ? (await getWorkflowGroupIds(workflow.id)).includes(apiKey.groupId)
+    : apiKey.userId === workflow.userId;
+  if (!allowed) {
     return {
       valid: false,
       error: "You do not have permission to run this workflow",
@@ -138,9 +143,10 @@ export async function POST(
       );
     }
 
-    // Validate API key - must belong to the workflow owner
+    // Validate API key - the owner's personal key or a key of a group the
+    // workflow is shared with
     const authHeader = request.headers.get("Authorization");
-    const apiKeyValidation = await validateApiKey(authHeader, workflow.userId);
+    const apiKeyValidation = await validateApiKey(authHeader, workflow);
 
     if (!apiKeyValidation.valid) {
       return NextResponse.json(

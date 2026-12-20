@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -8,6 +8,7 @@ import {
   EditConnectionOverlay,
 } from "@/components/overlays/edit-connection-overlay";
 import { useOverlay } from "@/components/overlays/overlay-provider";
+import { ShareGroupsOverlay } from "@/components/overlays/share-groups-overlay";
 import { Button } from "@/components/ui/button";
 import { IntegrationIcon } from "@/components/ui/integration-icon";
 import { Spinner } from "@/components/ui/spinner";
@@ -23,6 +24,74 @@ type IntegrationsManagerProps = {
   onIntegrationChange?: () => void;
   filter?: string;
 };
+
+type IntegrationRowActionsProps = {
+  integration: Integration;
+  testing: boolean;
+  onTest: (id: string) => void;
+  onShare: (integration: Integration) => void;
+  onEdit: (integration: Integration) => void;
+  onDelete: (integration: Integration) => void;
+};
+
+function IntegrationRowActions({
+  integration,
+  testing,
+  onTest,
+  onShare,
+  onEdit,
+  onDelete,
+}: IntegrationRowActionsProps) {
+  return integration.isOwner === false ? (
+    <span className="text-muted-foreground text-xs">
+      {integration.groupId ? "Group connection" : "Shared with you"}
+    </span>
+  ) : (
+    <div className="flex items-center gap-1">
+      <Button
+        className="h-7 px-2"
+        disabled={testing}
+        onClick={() => onTest(integration.id)}
+        size="sm"
+        variant="outline"
+      >
+        {testing ? (
+          <Spinner className="size-3" />
+        ) : (
+          <span className="text-xs">Test</span>
+        )}
+      </Button>
+      {/* Group connections already belong to a group */}
+      {!integration.groupId && (
+        <Button
+          className="size-7"
+          onClick={() => onShare(integration)}
+          size="icon"
+          title="Share with groups"
+          variant="outline"
+        >
+          <Users className="size-3" />
+        </Button>
+      )}
+      <Button
+        className="size-7"
+        onClick={() => onEdit(integration)}
+        size="icon"
+        variant="outline"
+      >
+        <Pencil className="size-3" />
+      </Button>
+      <Button
+        className="size-7"
+        onClick={() => onDelete(integration)}
+        size="icon"
+        variant="outline"
+      >
+        <Trash2 className="size-3" />
+      </Button>
+    </div>
+  );
+}
 
 export function IntegrationsManager({
   onIntegrationChange,
@@ -104,6 +173,14 @@ export function IntegrationsManager({
     });
   };
 
+  const handleShare = (integration: Integration) => {
+    push(ShareGroupsOverlay, {
+      kind: "integration" as const,
+      resourceId: integration.id,
+      resourceName: integration.name || undefined,
+    });
+  };
+
   const handleTest = async (id: string) => {
     try {
       setTestingId(id);
@@ -173,38 +250,20 @@ export function IntegrationsManager({
               <span className="text-muted-foreground text-sm">
                 {integration.name}
               </span>
+              {integration.groupName && (
+                <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground text-xs">
+                  {integration.groupName}
+                </span>
+              )}
             </div>
-            <div className="flex items-center gap-1">
-              <Button
-                className="h-7 px-2"
-                disabled={testingId === integration.id}
-                onClick={() => handleTest(integration.id)}
-                size="sm"
-                variant="outline"
-              >
-                {testingId === integration.id ? (
-                  <Spinner className="size-3" />
-                ) : (
-                  <span className="text-xs">Test</span>
-                )}
-              </Button>
-              <Button
-                className="size-7"
-                onClick={() => handleEdit(integration)}
-                size="icon"
-                variant="outline"
-              >
-                <Pencil className="size-3" />
-              </Button>
-              <Button
-                className="size-7"
-                onClick={() => handleDelete(integration)}
-                size="icon"
-                variant="outline"
-              >
-                <Trash2 className="size-3" />
-              </Button>
-            </div>
+            <IntegrationRowActions
+              integration={integration}
+              onDelete={handleDelete}
+              onEdit={handleEdit}
+              onShare={handleShare}
+              onTest={handleTest}
+              testing={testingId === integration.id}
+            />
           </div>
         ))}
       </div>

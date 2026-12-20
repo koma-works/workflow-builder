@@ -27,6 +27,7 @@ import {
   isPanelAnimatingAtom,
   isSavingAtom,
   isSidebarCollapsedAtom,
+  isWorkflowCreatorAtom,
   isWorkflowOwnerAtom,
   nodesAtom,
   rightPanelWidthAtom,
@@ -130,6 +131,7 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
     currentWorkflowVisibilityAtom
   );
   const [isOwner, setIsWorkflowOwner] = useAtom(isWorkflowOwnerAtom);
+  const setIsWorkflowCreator = useSetAtom(isWorkflowCreatorAtom);
   const setGlobalIntegrations = useSetAtom(integrationsAtom);
   const setIntegrationsLoaded = useSetAtom(integrationsLoadedAtom);
   const integrationsVersion = useAtomValue(integrationsVersionAtom);
@@ -361,7 +363,9 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
       setCurrentWorkflowVisibility(
         (workflow.visibility as WorkflowVisibility) ?? "private"
       );
-      setIsWorkflowOwner(workflow.isOwner !== false); // Default to true if not set
+      // Shared group members can edit too; default to true if not set
+      setIsWorkflowOwner(workflow.canEdit ?? workflow.isOwner !== false);
+      setIsWorkflowCreator(workflow.isOwner !== false);
       setHasUnsavedChanges(false);
       setWorkflowNotFound(false);
     } catch (error) {
@@ -376,6 +380,7 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
     setCurrentWorkflowName,
     setCurrentWorkflowVisibility,
     setIsWorkflowOwner,
+    setIsWorkflowCreator,
     setHasUnsavedChanges,
     setWorkflowNotFound,
   ]);

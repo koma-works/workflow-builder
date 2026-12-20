@@ -4,6 +4,9 @@ import postgres from "postgres";
 import {
   accounts,
   apiKeys,
+  groupMembers,
+  groups,
+  integrationGroups,
   integrations,
   sessions,
   users,
@@ -11,6 +14,7 @@ import {
   workflowExecutionLogs,
   workflowExecutions,
   workflowExecutionsRelations,
+  workflowGroups,
   workflows,
 } from "./schema";
 
@@ -26,6 +30,10 @@ const schema = {
   workflowExecutionsRelations,
   apiKeys,
   integrations,
+  groups,
+  groupMembers,
+  workflowGroups,
+  integrationGroups,
 };
 
 const connectionString =

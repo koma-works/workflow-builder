@@ -1,7 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { managedGroupIdsQuery } from "@/lib/db/groups";
 import { apiKeys } from "@/lib/db/schema";
 
 // DELETE - Delete an API key
@@ -19,10 +20,19 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Delete the key (only if it belongs to the user)
+    // Delete the key: the user's own personal key, or a key of a group they
+    // manage
     const result = await db
       .delete(apiKeys)
-      .where(and(eq(apiKeys.id, keyId), eq(apiKeys.userId, session.user.id)))
+      .where(
+        and(
+          eq(apiKeys.id, keyId),
+          or(
+            and(eq(apiKeys.userId, session.user.id), isNull(apiKeys.groupId)),
+            inArray(apiKeys.groupId, managedGroupIdsQuery(session.user.id))
+          )
+        )
+      )
       .returning({ id: apiKeys.id });
 
     if (result.length === 0) {

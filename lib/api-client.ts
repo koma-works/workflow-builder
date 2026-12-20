@@ -3,6 +3,12 @@
  * Replaces server actions with API endpoints
  */
 
+import type {
+  GroupDetails,
+  GroupRole,
+  GroupSummary,
+  InviteInfo,
+} from "./groups-shared";
 import type { IntegrationConfig, IntegrationType } from "./types/integration";
 import type { WorkflowEdge, WorkflowNode } from "./workflow-store";
 
@@ -24,7 +30,11 @@ export type SavedWorkflow = WorkflowData & {
   visibility: WorkflowVisibility;
   createdAt: string;
   updatedAt: string;
+  // True when the current user created the workflow
   isOwner?: boolean;
+  // True for the owner and members of groups the workflow is shared with
+  canEdit?: boolean;
+  sharedGroupIds?: string[];
 };
 
 // API error class
@@ -321,6 +331,12 @@ export type Integration = {
   name: string;
   type: IntegrationType;
   isManaged?: boolean;
+  // True when the user can see/edit the credentials (personal owner, or an
+  // owner/admin of the group that owns it)
+  isOwner?: boolean;
+  // Group that owns the connection, if any
+  groupId?: string | null;
+  groupName?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -372,6 +388,8 @@ export const integrationApi = {
     name: string;
     type: IntegrationType;
     config: IntegrationConfig;
+    // Create the connection for a group instead of personally
+    groupId?: string | null;
   }) =>
     apiCall<Integration>("/api/integrations", {
       method: "POST",
@@ -654,10 +672,110 @@ export const aiGatewayApi = {
     }),
 };
 
+// Groups API (multi-tenancy)
+export const groupApi = {
+  getAll: () => apiCall<GroupSummary[]>("/api/groups"),
+
+  getById: (id: string) => apiCall<GroupDetails>(`/api/groups/${id}`),
+
+  create: (name: string) =>
+    apiCall<GroupSummary>("/api/groups", {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+
+  rename: (id: string, name: string) =>
+    apiCall<{ success: boolean }>(`/api/groups/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    }),
+
+  delete: (id: string) =>
+    apiCall<{ success: boolean }>(`/api/groups/${id}`, { method: "DELETE" }),
+
+  setActive: (groupId: string) =>
+    apiCall<{ activeGroupId: string }>("/api/groups/active", {
+      method: "PUT",
+      body: JSON.stringify({ groupId }),
+    }),
+
+  rotateInvite: (id: string) =>
+    apiCall<{ inviteUrl: string }>(`/api/groups/${id}/invite`, {
+      method: "POST",
+    }),
+
+  uploadLogo: async (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    // No JSON content type: the browser sets the multipart boundary
+    const response = await fetch(`/api/groups/${id}/logo`, {
+      method: "PUT",
+      body: form,
+    });
+    if (!response.ok) {
+      const error = await response
+        .json()
+        .catch(() => ({ error: "Unknown error" }));
+      throw new ApiError(response.status, error.error || "Upload failed");
+    }
+    return (await response.json()) as { logoUrl: string };
+  },
+
+  removeLogo: (id: string) =>
+    apiCall<{ success: boolean }>(`/api/groups/${id}/logo`, {
+      method: "DELETE",
+    }),
+
+  setMemberRole: (groupId: string, userId: string, role: GroupRole) =>
+    apiCall<{ success: boolean }>(`/api/groups/${groupId}/members/${userId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    }),
+
+  removeMember: (groupId: string, userId: string) =>
+    apiCall<{ success: boolean }>(`/api/groups/${groupId}/members/${userId}`, {
+      method: "DELETE",
+    }),
+
+  // Invites
+  getInvite: (token: string) => apiCall<InviteInfo>(`/api/invites/${token}`),
+
+  rememberInvite: (token: string) =>
+    apiCall<{ success: boolean }>(`/api/invites/${token}`, { method: "POST" }),
+
+  acceptInvite: (token: string) =>
+    apiCall<{ groupId: string; groupName: string; alreadyMember: boolean }>(
+      `/api/invites/${token}/accept`,
+      { method: "POST" }
+    ),
+
+  // Sharing
+  getWorkflowGroups: (workflowId: string) =>
+    apiCall<{ groupIds: string[] }>(`/api/workflows/${workflowId}/groups`),
+
+  setWorkflowGroups: (workflowId: string, groupIds: string[]) =>
+    apiCall<{ groupIds: string[] }>(`/api/workflows/${workflowId}/groups`, {
+      method: "PUT",
+      body: JSON.stringify({ groupIds }),
+    }),
+
+  getIntegrationGroups: (integrationId: string) =>
+    apiCall<{ groupIds: string[] }>(
+      `/api/integrations/${integrationId}/groups`
+    ),
+
+  setIntegrationGroups: (integrationId: string, groupIds: string[]) =>
+    apiCall<{ groupIds: string[] }>(
+      `/api/integrations/${integrationId}/groups`,
+      { method: "PUT", body: JSON.stringify({ groupIds }) }
+    ),
+};
+
 // Export all APIs as a single object
 export const api = {
   ai: aiApi,
   aiGateway: aiGatewayApi,
+  group: groupApi,
   integration: integrationApi,
   user: userApi,
   workflow: workflowApi,

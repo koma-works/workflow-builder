@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { getWorkflowAccess } from "@/lib/db/groups";
 import { workflowExecutionLogs, workflowExecutions } from "@/lib/db/schema";
 
 type NodeStatus = {
@@ -39,7 +40,7 @@ export async function GET(
     }
 
     // Verify the workflow belongs to the user
-    if (execution.workflow.userId !== session.user.id) {
+    if (!(await getWorkflowAccess(execution.workflow, session.user.id))) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

@@ -35,6 +35,7 @@ import {
   deleteNodeAtom,
   edgesAtom,
   isGeneratingAtom,
+  isWorkflowCreatorAtom,
   isWorkflowOwnerAtom,
   newlyCreatedNodeIdAtom,
   nodesAtom,
@@ -94,6 +95,7 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
     currentWorkflowNameAtom
   );
   const isOwner = useAtomValue(isWorkflowOwnerAtom);
+  const isCreator = useAtomValue(isWorkflowCreatorAtom);
   const updateNodeData = useSetAtom(updateNodeDataAtom);
   const deleteNode = useSetAtom(deleteNodeAtom);
   const deleteEdge = useSetAtom(deleteEdgeAtom);
@@ -451,10 +453,12 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
                     <Eraser className="mr-2 size-4" />
                     Clear
                   </Button>
-                  <Button onClick={handleDeleteWorkflow} variant="ghost">
-                    <Trash2 className="mr-2 size-4" />
-                    Delete
-                  </Button>
+                  {isCreator && (
+                    <Button onClick={handleDeleteWorkflow} variant="ghost">
+                      <Trash2 className="mr-2 size-4" />
+                      Delete
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

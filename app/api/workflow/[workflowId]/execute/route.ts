@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { start } from "workflow/api";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { getWorkflowAccess } from "@/lib/db/groups";
 import { validateWorkflowIntegrations } from "@/lib/db/integrations";
 import { workflowExecutions, workflows } from "@/lib/db/schema";
 import { executeWorkflow } from "@/lib/workflow-executor.workflow";
@@ -88,11 +89,12 @@ export async function POST(
       );
     }
 
-    if (workflow.userId !== session.user.id) {
+    // Owner or a member of a group the workflow is shared with
+    if (!(await getWorkflowAccess(workflow, session.user.id))) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Validate that all integrationIds in workflow nodes belong to the current user
+    // Validate that the current user may use every integration in the workflow
     const validation = await validateWorkflowIntegrations(
       workflow.nodes as WorkflowNode[],
       session.user.id

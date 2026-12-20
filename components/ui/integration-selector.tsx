@@ -302,15 +302,18 @@ export function IntegrationSelector({
         >
           <Check className="size-4 shrink-0 text-green-600" />
           <span className="flex-1 truncate">{displayName}</span>
-          <Button
-            className="size-6 shrink-0"
-            disabled={disabled}
-            onClick={() => openEditConnectionOverlay(integration)}
-            size="icon"
-            variant="ghost"
-          >
-            <Pencil className="size-3" />
-          </Button>
+          {/* Shared connections can be used but not edited */}
+          {integration.isOwner !== false && (
+            <Button
+              className="size-6 shrink-0"
+              disabled={disabled}
+              onClick={() => openEditConnectionOverlay(integration)}
+              size="icon"
+              variant="ghost"
+            >
+              <Pencil className="size-3" />
+            </Button>
+          )}
         </div>
       </>
     );
@@ -346,18 +349,21 @@ export function IntegrationSelector({
                 )}
                 <span className="truncate">{displayName}</span>
               </button>
-              <Button
-                className="size-6 shrink-0"
-                disabled={disabled}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openEditConnectionOverlay(integration);
-                }}
-                size="icon"
-                variant="ghost"
-              >
-                <Pencil className="size-3" />
-              </Button>
+              {/* Shared connections can be used but not edited */}
+              {integration.isOwner !== false && (
+                <Button
+                  className="size-6 shrink-0"
+                  disabled={disabled}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openEditConnectionOverlay(integration);
+                  }}
+                  size="icon"
+                  variant="ghost"
+                >
+                  <Pencil className="size-3" />
+                </Button>
+              )}
             </div>
           );
         })}
@@ -389,18 +395,21 @@ export function IntegrationSelector({
                 )}
                 <span className="truncate">{displayName}</span>
               </button>
-              <Button
-                className="size-6 shrink-0"
-                disabled={disabled}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openEditConnectionOverlay(integration);
-                }}
-                size="icon"
-                variant="ghost"
-              >
-                <Pencil className="size-3" />
-              </Button>
+              {/* Shared connections can be used but not edited */}
+              {integration.isOwner !== false && (
+                <Button
+                  className="size-6 shrink-0"
+                  disabled={disabled}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openEditConnectionOverlay(integration);
+                  }}
+                  size="icon"
+                  variant="ghost"
+                >
+                  <Pencil className="size-3" />
+                </Button>
+              )}
             </div>
           );
         })}
