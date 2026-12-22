@@ -20,6 +20,7 @@ import "./blob";
 import "./clerk";
 import "./confluence";
 import "./fal";
+import "./fcm";
 import "./firecrawl";
 import "./github";
 import "./google-chat";
