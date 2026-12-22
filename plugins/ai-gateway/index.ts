@@ -5,7 +5,7 @@ import { AiGatewayIcon } from "./icon";
 const aiGatewayPlugin: IntegrationPlugin = {
   type: "ai-gateway",
   label: "AI Gateway",
-  description: "Generate text and images using AI models",
+  description: "Generate text and images, and run coding agents",
 
   icon: AiGatewayIcon,
 
@@ -22,6 +22,49 @@ const aiGatewayPlugin: IntegrationPlugin = {
         text: "vercel.com/ai-gateway",
         url: "https://vercel.com/docs/ai-gateway/getting-started",
       },
+    },
+    {
+      id: "vercelToken",
+      label: "Vercel Access Token",
+      type: "password",
+      placeholder: "Only for Run Coding Agent",
+      configKey: "vercelToken",
+      envVar: "VERCEL_TOKEN",
+      helpText:
+        "Only needed for Run Coding Agent, which starts a Vercel Sandbox. Create one at ",
+      helpLink: {
+        text: "vercel.com/account/tokens",
+        url: "https://vercel.com/account/tokens",
+      },
+    },
+    {
+      id: "vercelTeamId",
+      label: "Vercel Team ID",
+      type: "text",
+      placeholder: "team_...",
+      configKey: "teamId",
+      envVar: "VERCEL_TEAM_ID",
+      helpText: "Only needed for Run Coding Agent. Found in team settings.",
+    },
+    {
+      id: "vercelProjectId",
+      label: "Vercel Project ID",
+      type: "text",
+      placeholder: "prj_...",
+      configKey: "projectId",
+      envVar: "VERCEL_PROJECT_ID",
+      helpText:
+        "Only needed for Run Coding Agent. The project that sandboxes are created in.",
+    },
+    {
+      id: "gitToken",
+      label: "Git Access Token",
+      type: "password",
+      placeholder: "GitHub or Bitbucket token",
+      configKey: "gitToken",
+      envVar: "CODING_AGENT_GIT_TOKEN",
+      helpText:
+        "Only needed for Run Coding Agent. A GitHub or Bitbucket token that can write to the repository and its pull requests.",
     },
   ],
 
@@ -166,6 +209,95 @@ const aiGatewayPlugin: IntegrationPlugin = {
           rows: 4,
           example: "A serene mountain landscape at sunset",
           required: true,
+        },
+      ],
+    },
+    {
+      slug: "run-coding-agent",
+      label: "Run Coding Agent",
+      description:
+        "Start Claude Code in a Vercel Sandbox to implement a ticket and open a pull request",
+      category: "AI Gateway",
+      stepFunction: "runCodingAgentStep",
+      stepImportPath: "run-coding-agent",
+      outputFields: [
+        { field: "branch", description: "Branch the agent will push" },
+        {
+          field: "branchUrl",
+          description: "Link to the branch, live once the agent has pushed",
+        },
+        { field: "baseBranch", description: "Branch the work starts from" },
+        { field: "model", description: "Model the agent uses" },
+        { field: "sandboxName", description: "Name of the Vercel Sandbox" },
+        { field: "sessionId", description: "Vercel Sandbox session ID" },
+        { field: "commandId", description: "ID of the agent command" },
+      ],
+      configFields: [
+        {
+          key: "ticketTitle",
+          label: "Ticket Title",
+          type: "template-input",
+          placeholder: "{{GetIssue.key}} {{GetIssue.summary}}",
+          example: "{{GetIssue.key}} {{GetIssue.summary}}",
+        },
+        {
+          key: "ticketDescription",
+          label: "Ticket Description",
+          type: "template-textarea",
+          placeholder:
+            "Describe the work, or use {{GetIssue.description}} from an earlier step",
+          rows: 6,
+          example: "{{GetIssue.description}}",
+          required: true,
+        },
+        {
+          key: "repositoryUrl",
+          label: "Repository URL",
+          type: "template-input",
+          placeholder: "https://github.com/owner/repo (or bitbucket.org)",
+          example: "https://github.com/owner/repo",
+          required: true,
+        },
+        {
+          key: "baseBranch",
+          label: "Base Branch",
+          type: "template-input",
+          placeholder: "main",
+          defaultValue: "main",
+        },
+        {
+          key: "agentModel",
+          label: "Model",
+          type: "select",
+          defaultValue: "anthropic/claude-opus-5.6",
+          options: [
+            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
+            { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
+            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
+            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
+          ],
+        },
+        {
+          type: "group",
+          label: "Options",
+          fields: [
+            {
+              key: "agentInstructions",
+              label: "Extra Instructions",
+              type: "template-textarea",
+              placeholder: "For example: add tests, do not change the API",
+              rows: 3,
+              example: "",
+            },
+            {
+              key: "timeoutMinutes",
+              label: "Time Limit (minutes)",
+              type: "number",
+              min: 5,
+              placeholder: "30 (Vercel Hobby allows up to 45)",
+              example: "",
+            },
+          ],
         },
       ],
     },

@@ -19,6 +19,31 @@ export async function testAiGateway(credentials: Record<string, string>) {
       prompt: "Say 'test' if you can read this.",
     });
 
+    // The Vercel fields are optional, so only check them when they are filled in
+    const token = credentials.VERCEL_TOKEN;
+    if (token) {
+      const teamId = credentials.VERCEL_TEAM_ID;
+      const projectId = credentials.VERCEL_PROJECT_ID;
+      if (!(teamId && projectId)) {
+        return {
+          success: false,
+          error:
+            "Run Coding Agent also needs the Vercel team ID and project ID",
+        };
+      }
+
+      const response = await fetch(
+        `https://api.vercel.com/v9/projects/${encodeURIComponent(projectId)}?teamId=${encodeURIComponent(teamId)}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!response.ok) {
+        return {
+          success: false,
+          error: `Vercel access token cannot open the project: HTTP ${response.status}`,
+        };
+      }
+    }
+
     return {
       success: true,
     };
