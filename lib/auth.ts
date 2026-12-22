@@ -137,6 +137,11 @@ const plugins = [
 
 export const auth = betterAuth({
   baseURL: getBaseURL(),
+  trustedOrigins: [
+    "https://workflow.komaworks.dev",
+    "https://workflow.konsa.ee",
+    "http://localhost:3000",
+  ],
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,
