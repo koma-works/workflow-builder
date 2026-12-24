@@ -148,6 +148,7 @@ const jiraPlugin: IntegrationPlugin = {
         { field: "assignee", description: "Assignee display name" },
         { field: "reporter", description: "Reporter display name" },
         { field: "labels", description: "Array of labels" },
+        { field: "comments", description: "Comments as returned by Jira" },
         { field: "url", description: "URL to view the issue" },
       ],
       configFields: [

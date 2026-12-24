@@ -122,7 +122,7 @@ async function stepHandler(
 
   const prompt = [
     "Implement the ticket below in the current repository.",
-    "Follow the repository's conventions and contributor docs, and run its relevant checks before you finish.",
+    "Before you change anything, read the repository's docs folder, README and contributor docs for the parts that concern this ticket. Follow its conventions, and run its relevant checks before you finish.",
     "Leave your changes in the working tree. Do not push, switch branches or open a pull request, because that happens after you finish.",
     input.agentInstructions?.trim(),
     `<ticket>\n${title}\n\n${description}\n</ticket>`,
