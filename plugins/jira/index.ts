@@ -287,7 +287,8 @@ const jiraPlugin: IntegrationPlugin = {
           key: "body",
           label: "Comment",
           type: "template-textarea",
-          placeholder: "Comment text or {{NodeName.text}}",
+          placeholder:
+            "Comment text or {{NodeName.text}}. Markdown works: ## heading, - [ ] checkbox, **bold**, `code`",
           example: "Deployed to staging.",
           rows: 4,
           required: true,

@@ -228,11 +228,13 @@ const aiGatewayPlugin: IntegrationPlugin = {
         },
         {
           field: "plan",
-          description: "Files to change, patterns to follow and assumptions",
+          description:
+            "Checklist of changes, with assumptions and code to follow, as Markdown",
         },
         {
           field: "questions",
-          description: "Numbered business questions, empty when ready",
+          description:
+            "Business questions with options to tick, as Markdown. Empty when ready",
         },
         { field: "model", description: "Model that reviewed the ticket" },
       ],

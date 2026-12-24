@@ -444,9 +444,9 @@ Build it by hand from this table. Type `@` to insert the values shown in *italic
 | ReviewTicket | AI Gateway: Review Ticket | Title: *GetTicket.key* *GetTicket.summary*. Description: *GetTicket.description*. Comments: *GetTicket.comments*. Repository and branch from *TicketWebhook*. Docs folder: `docs` |
 | IsReady | Condition | *ReviewTicket.ready* `=== true` |
 | RunCodingAgent | AI Gateway: Run Coding Agent | Title: *GetTicket.key* *GetTicket.summary*. Description: *GetTicket.description*. Extra instructions: *ReviewTicket.plan*. Repository and base branch from *TicketWebhook* |
-| CommentBranch | Jira: Add Comment | *RunCodingAgent.branchUrl* |
+| CommentBranch | Jira: Add Comment | A heading, *RunCodingAgent.branchUrl* and *ReviewTicket.plan* |
 | NotReady | Condition | *ReviewTicket.ready* `=== false` |
-| AskForDetails | Jira: Add Comment | *ReviewTicket.questions* |
+| AskForDetails | Jira: Add Comment | A heading and *ReviewTicket.questions* |
 
 Or open the builder, sign in, and paste this script into the browser console. It creates the same workflow in your current group and opens it, without running it.
 
@@ -520,7 +520,7 @@ Or open the builder, sign in, and paste this script into the browser console. It
       node("comment", "CommentBranch", 1500, -150, {
         actionType: "jira/add-jira-comment",
         issueKey: "{{@ticket:GetTicket.key}}",
-        body: "A coding agent has started on this ticket. Its branch will appear here: {{@agent:RunCodingAgent.branchUrl}}",
+        body: "## Coding agent started\n**Branch, once the agent is done:** {{@agent:RunCodingAgent.branchUrl}}\n\n{{@review:ReviewTicket.plan}}",
       }),
       node("not-ready", "NotReady", 900, 150, {
         actionType: "Condition",
@@ -529,7 +529,7 @@ Or open the builder, sign in, and paste this script into the browser console. It
       node("ask", "AskForDetails", 1200, 150, {
         actionType: "jira/add-jira-comment",
         issueKey: "{{@ticket:GetTicket.key}}",
-        body: "Please answer these questions before work can start:\n{{@review:ReviewTicket.questions}}",
+        body: "## Questions before work can start\nTick an option, or reply with the question number and your answer.\n\n{{@review:ReviewTicket.questions}}",
       }),
     ],
     edges: [
@@ -590,6 +590,7 @@ It answers right away with an `executionId`. Follow each step in the workflow's 
 
 ### Good to know
 
+- **Jira comments accept Markdown.** Headings, lists, checklists, bold, code and links are turned into Jira formatting. If Jira refuses the checkboxes, they are posted as bullets.
 - **Start it again after the questions are answered.** Answer in the ticket's comments and send the same request. The review reads the comments, so it doesn't ask again. Nothing restarts it by itself.
 - **The review is as good as the docs.** Put business rules, terms and a short map of the screens in the repository's `docs` folder. Change **Docs Folder** if yours is elsewhere.
 - **The review has 4 minutes by default.** For a large repository, raise the time limit. Vercel stops the step after 5 minutes in total on Hobby and about 13 on Pro. If the review fails, the run stops and nothing is posted in Jira.
