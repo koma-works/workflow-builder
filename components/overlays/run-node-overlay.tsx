@@ -70,8 +70,11 @@ function useIsConnectionMissing(node: WorkflowNode): boolean {
 
 function RunNotices({ node }: { node: WorkflowNode }) {
   const isConnectionMissing = useIsConnectionMissing(node);
+  const actionType = node.data.config?.actionType;
   const hasEffects =
-    node.data.type === "action" && node.data.config?.actionType !== "Condition";
+    node.data.type === "action" &&
+    actionType !== "Condition" &&
+    actionType !== "Data Mapper";
 
   return (
     <>

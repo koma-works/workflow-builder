@@ -52,7 +52,7 @@ const googleChatPlugin: IntegrationPlugin = {
           label: "Message",
           type: "template-textarea",
           placeholder:
-            "Your message. Use {{NodeName.field}} to insert data from previous nodes.",
+            "Your message, in Markdown. Type @ to insert data from previous nodes.",
           rows: 4,
           example: "Hello from my workflow!",
           required: true,

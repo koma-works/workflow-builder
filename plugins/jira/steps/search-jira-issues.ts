@@ -184,12 +184,11 @@ async function stepHandler(
     const requested = Number(input.maxResults);
     const maxResults =
       Number.isFinite(requested) && requested > 0
-        ? Math.min(Math.floor(requested), 100)
+        ? Math.min(Math.floor(requested), 500)
         : 25;
 
     const payload: Record<string, unknown> = {
       jql: input.jql,
-      maxResults,
       fields: [
         "summary",
         "description",
@@ -209,34 +208,41 @@ async function stepHandler(
       payload.nextPageToken = input.nextPageToken.trim();
     }
 
-    // The enhanced search endpoint replaced /rest/api/3/search in 2025
-    const response = await fetch(`${baseUrl}/rest/api/3/search/jql`, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        Authorization: `Basic ${btoa(`${email}:${token}`)}`,
-      },
-      body: JSON.stringify(payload),
-    });
+    const issues: Issue[] = [];
+    let nextPageToken: string | undefined;
+    do {
+      // Jira returns at most 100 issues per page.
+      // The enhanced search endpoint replaced /rest/api/3/search in 2025
+      const response = await fetch(`${baseUrl}/rest/api/3/search/jql`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Basic ${btoa(`${email}:${token}`)}`,
+        },
+        body: JSON.stringify({
+          ...payload,
+          maxResults: Math.min(maxResults - issues.length, 100),
+          ...(nextPageToken ? { nextPageToken } : {}),
+        }),
+      });
 
-    if (!response.ok) {
-      return { success: false, error: { message: await readError(response) } };
-    }
+      if (!response.ok) {
+        return { success: false, error: { message: await readError(response) } };
+      }
 
-    const result = (await response.json()) as {
-      issues?: JiraIssue[];
-      nextPageToken?: string;
-    };
-    const issues = (result.issues ?? []).map(toIssue);
+      const result = (await response.json()) as {
+        issues?: JiraIssue[];
+        nextPageToken?: string;
+      };
+      const page = (result.issues ?? []).map(toIssue);
+      issues.push(...page);
+      nextPageToken = page.length > 0 ? result.nextPageToken : undefined;
+    } while (nextPageToken && issues.length < maxResults);
 
     return {
       success: true,
-      data: {
-        issues,
-        count: issues.length,
-        nextPageToken: result.nextPageToken,
-      },
+      data: { issues, count: issues.length, nextPageToken },
     };
   } catch (error) {
     return {

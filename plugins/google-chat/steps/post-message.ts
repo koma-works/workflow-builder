@@ -37,6 +37,42 @@ async function stepHandler(
     error: { message },
   });
 
+  // Google Chat documents four spaces per nested list level, "*" or "-" bullets
+  // and headings up to "###". AI steps often write other valid Markdown.
+  const toChatMarkdown = (markdown: string): string => {
+    let inCodeBlock = false;
+    let indents: number[] = [];
+
+    return markdown
+      .split(/\r?\n/)
+      .map((line) => {
+        if (/^\s*(```|~~~)/.test(line)) {
+          inCodeBlock = !inCodeBlock;
+          return line;
+        }
+        if (inCodeBlock) {
+          return line;
+        }
+
+        const item = line.match(/^(\s*)([-*+]|\d+[.)])\s+(\S.*)$/);
+        if (!item) {
+          // Unindented text ends the list
+          if (/^\S/.test(line)) {
+            indents = [];
+          }
+          return line.replace(/^#{4,6}(?=\s)/, "###");
+        }
+
+        const [, space, marker, content] = item;
+        const indent = space.replace(/\t/g, "    ").length;
+        indents = indents.filter((parent) => parent + 2 <= indent);
+        const level = indents.length;
+        indents.push(indent);
+        return `${" ".repeat(level * 4)}${marker === "+" ? "-" : marker} ${content}`;
+      })
+      .join("\n");
+  };
+
   const webhookUrl = credentials.GOOGLE_CHAT_WEBHOOK_URL?.trim();
   if (!webhookUrl) {
     return fail(
@@ -70,7 +106,9 @@ async function stepHandler(
       method: "POST",
       headers: { "Content-Type": "application/json; charset=UTF-8" },
       body: JSON.stringify({
-        text: input.message,
+        text: toChatMarkdown(input.message),
+        // Webhooks otherwise use Chat's older syntax, without headings or **bold**
+        markupSyntax: "MARKUP_SYNTAX_MARKDOWN",
         ...(threadKey ? { thread: { threadKey } } : {}),
       }),
     });

@@ -3,6 +3,8 @@ import type { WorkflowEdge, WorkflowNode } from "./workflow-store";
 
 // Regex patterns at top level for performance
 export const TEMPLATE_PATTERN = /\{\{([^}]+)\}\}/g;
+// A value that is one reference to an earlier step and nothing else
+export const SINGLE_REFERENCE_PATTERN = /^\{\{[@$][^}]+\}\}$/;
 export const WHITESPACE_PATTERN = /\s+/;
 export const NON_ALPHANUMERIC_PATTERN = /[^a-zA-Z0-9]/g;
 export const ARRAY_INDEX_PATTERN = /^([^[]+)\[(\d+)\]$/;
@@ -301,6 +303,10 @@ const SYSTEM_STEP_INFO: Record<
   Condition: {
     functionName: "conditionStep",
     importPath: "./steps/condition-step",
+  },
+  "Data Mapper": {
+    functionName: "dataMapperStep",
+    importPath: "./steps/data-mapper-step",
   },
 };
 

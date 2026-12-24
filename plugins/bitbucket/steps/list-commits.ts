@@ -10,6 +10,7 @@ type ListCommitsResult =
       success: true;
       data: {
         commits: Array<{
+          repository: string;
           hash: string;
           message: string;
           author: string;
@@ -17,6 +18,7 @@ type ListCommitsResult =
           url: string;
         }>;
         count: number;
+        failedRepositories: Array<{ repository: string; message: string }>;
       };
     }
   | { success: false; error: { message: string } };
@@ -37,6 +39,15 @@ async function stepHandler(
   input: ListCommitsCoreInput,
   credentials: BitbucketCredentials
 ): Promise<ListCommitsResult> {
+  type Commit = {
+    repository: string;
+    hash: string;
+    message: string;
+    author: string;
+    date: string;
+    url: string;
+  };
+
   type BitbucketCommit = {
     hash: string;
     message: string;
@@ -56,8 +67,25 @@ async function stepHandler(
     };
   }
 
-  const workspace = input.workspace || credentials.BITBUCKET_WORKSPACE;
-  if (!workspace) {
+  const defaultWorkspace =
+    input.workspace?.trim() || credentials.BITBUCKET_WORKSPACE || "";
+  // One repository, or several separated by commas or new lines. An entry can
+  // name its own workspace as "workspace/repository".
+  const repositories = [
+    ...new Set(
+      String(input.repoSlug ?? "")
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .map((entry) => {
+          const [first, second] = entry.split("/");
+          return second ? `${first}/${second}` : `${defaultWorkspace}/${first}`;
+        })
+    ),
+  ];
+  if (repositories.length === 0) {
+    return { success: false, error: { message: "Repository is required" } };
+  }
+  if (repositories.some((repository) => repository.startsWith("/"))) {
     return {
       success: false,
       error: {
@@ -78,36 +106,77 @@ async function stepHandler(
     const branchPath = input.branch
       ? `/${encodeURIComponent(input.branch)}`
       : "";
-    const response = await fetch(
-      `https://api.bitbucket.org/2.0/repositories/${encodeURIComponent(workspace)}/${encodeURIComponent(input.repoSlug)}/commits${branchPath}?${params.toString()}`,
-      {
-        method: "GET",
-        headers: { Accept: "application/json", Authorization: authorization },
+    const listFor = async (
+      repository: string
+    ): Promise<{ repository: string; items: Commit[]; error?: string }> => {
+      try {
+        const response = await fetch(
+          `https://api.bitbucket.org/2.0/repositories/${repository.split("/").map(encodeURIComponent).join("/")}/commits${branchPath}?${params.toString()}`,
+          {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+              Authorization: authorization,
+            },
+          }
+        );
+        if (!response.ok) {
+          const errorData = (await response.json().catch(() => ({}))) as {
+            error?: { message?: string };
+          };
+          return {
+            repository,
+            items: [],
+            error: errorData.error?.message || `HTTP ${response.status}`,
+          };
+        }
+
+        const body = (await response.json()) as { values: BitbucketCommit[] };
+        const items = body.values.map((commit) => ({
+          repository,
+          hash: commit.hash,
+          message: commit.message,
+          author: commit.author.user?.display_name || commit.author.raw,
+          date: commit.date,
+          url: commit.links.html.href,
+        }));
+        return { repository, items };
+      } catch (error) {
+        return { repository, items: [], error: getErrorMessage(error) };
       }
+    };
+
+    const results = await Promise.all(repositories.map(listFor));
+    const commits = results.flatMap((result) => result.items);
+    const failedRepositories = results.flatMap((result) =>
+      result.error
+        ? [{ repository: result.repository, message: result.error }]
+        : []
     );
 
-    if (!response.ok) {
-      const errorData = (await response.json().catch(() => ({}))) as {
-        error?: { message?: string };
-      };
+    // Report on the repositories that could be read, unless none could
+    if (failedRepositories.length === repositories.length) {
       return {
         success: false,
         error: {
-          message: errorData.error?.message || `HTTP ${response.status}`,
+          message:
+            failedRepositories.length === 1
+              ? failedRepositories[0].message
+              : failedRepositories
+                  .map(({ repository, message }) => `${repository}: ${message}`)
+                  .join("; "),
         },
       };
     }
 
-    const body = (await response.json()) as { values: BitbucketCommit[] };
-    const commits = body.values.map((commit) => ({
-      hash: commit.hash,
-      message: commit.message,
-      author: commit.author.user?.display_name || commit.author.raw,
-      date: commit.date,
-      url: commit.links.html.href,
-    }));
-
-    return { success: true, data: { commits, count: commits.length } };
+    return {
+      success: true,
+      data: {
+        commits,
+        count: commits.length,
+        failedRepositories,
+      },
+    };
   } catch (error) {
     return {
       success: false,

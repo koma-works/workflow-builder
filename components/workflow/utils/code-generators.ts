@@ -4,6 +4,7 @@
 
 import { AUTO_GENERATED_TEMPLATES } from "@/lib/codegen-registry";
 import conditionTemplate from "@/lib/codegen-templates/condition";
+import dataMapperTemplate from "@/lib/codegen-templates/data-mapper";
 import databaseQueryTemplate from "@/lib/codegen-templates/database-query";
 import httpRequestTemplate from "@/lib/codegen-templates/http-request";
 import { findActionById } from "@/plugins";
@@ -13,6 +14,7 @@ const SYSTEM_ACTION_TEMPLATES: Record<string, string> = {
   "Database Query": databaseQueryTemplate,
   "HTTP Request": httpRequestTemplate,
   Condition: conditionTemplate,
+  "Data Mapper": dataMapperTemplate,
 };
 
 const FALLBACK_ACTION_CODE = `async function actionStep(input: Record<string, unknown>) {

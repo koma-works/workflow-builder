@@ -4,6 +4,7 @@ import {
   buildAccessPath,
   getStepInfo,
   removeInvisibleChars,
+  SINGLE_REFERENCE_PATTERN,
   TEMPLATE_PATTERN,
   toFriendlyVarName,
   toTypeScriptLiteral,
@@ -1153,6 +1154,14 @@ export function generateWorkflowCode(
   // Keys to exclude from generated code (internal app fields)
   const EXCLUDED_CONFIG_KEYS = new Set(["actionType", "integrationId"]);
 
+  // A list would lose its structure inside a string, so pass a reference as is
+  function formatStringParam(key: string, value: string): string {
+    const trimmed = value.trim();
+    return key === "mapperList" && SINGLE_REFERENCE_PATTERN.test(trimmed)
+      ? convertConditionToJS(trimmed)
+      : formatTemplateValue(value);
+  }
+
   /**
    * Build config parameters using fallback logic
    */
@@ -1170,7 +1179,7 @@ export function generateWorkflowCode(
         continue;
       }
       if (typeof value === "string") {
-        params.push(`${indent}${key}: ${formatTemplateValue(value)},`);
+        params.push(`${indent}${key}: ${formatStringParam(key, value)},`);
       } else if (typeof value === "number" || typeof value === "boolean") {
         params.push(`${indent}${key}: ${value},`);
       } else {

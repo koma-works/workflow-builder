@@ -3,6 +3,7 @@ import "server-only";
 import { findActionById } from "@/plugins";
 // System action codegen templates (not in plugin registry)
 import conditionTemplate from "./codegen-templates/condition";
+import dataMapperTemplate from "./codegen-templates/data-mapper";
 import databaseQueryTemplate from "./codegen-templates/database-query";
 import httpRequestTemplate from "./codegen-templates/http-request";
 
@@ -11,6 +12,7 @@ const SYSTEM_CODEGEN_TEMPLATES: Record<string, string> = {
   "Database Query": databaseQueryTemplate,
   "HTTP Request": httpRequestTemplate,
   Condition: conditionTemplate,
+  "Data Mapper": dataMapperTemplate,
 };
 
 import {
@@ -19,6 +21,7 @@ import {
   buildEdgeMap,
   escapeForTemplateLiteral,
   findTriggerNodes,
+  SINGLE_REFERENCE_PATTERN,
   sanitizeFunctionName,
   sanitizeStepName,
   sanitizeVarName,
@@ -335,6 +338,26 @@ export function generateWorkflowSDKCode(
     ];
   }
 
+  function buildDataMapperParams(config: Record<string, unknown>): string[] {
+    const list = (config.mapperList as string) || "[]";
+    const params = [
+      // A single reference is passed as a value, since a list would lose its
+      // structure inside a string
+      SINGLE_REFERENCE_PATTERN.test(list.trim())
+        ? `mapperList: ${convertTemplateToJS(list.trim()).slice(2, -1)}`
+        : `mapperList: \`${escapeForTemplateLiteral(list)}\``,
+      `mapperOutput: "${config.mapperOutput || "text"}"`,
+    ];
+    for (const key of ["mapperTemplate", "mapperFields", "mapperEmptyText"]) {
+      if (config[key]) {
+        params.push(
+          `${key}: \`${convertTemplateToJS(config[key] as string)}\``
+        );
+      }
+    }
+    return params;
+  }
+
   function buildFirecrawlParams(
     actionType: string,
     config: Record<string, unknown>
@@ -482,6 +505,7 @@ export function generateWorkflowSDKCode(
       "Database Query": () => buildDatabaseParams(config),
       "HTTP Request": () => buildHttpParams(config),
       Condition: () => buildConditionParams(config),
+      "Data Mapper": () => buildDataMapperParams(config),
       Scrape: () => buildFirecrawlParams(actionType, config),
       Search: () => buildFirecrawlParams(actionType, config),
       "Create Chat": () => buildV0CreateChatParams(config),

@@ -141,7 +141,7 @@ const bitbucketPlugin: IntegrationPlugin = {
     {
       slug: "list-commits",
       label: "List Commits",
-      description: "List recent commits in a Bitbucket repository",
+      description: "List recent commits in one or more Bitbucket repositories",
       category: "Bitbucket",
       stepFunction: "listCommitsStep",
       stepImportPath: "list-commits",
@@ -149,9 +149,13 @@ const bitbucketPlugin: IntegrationPlugin = {
         {
           field: "commits",
           description:
-            "Array of commit objects (hash, message, author, date, url)",
+            "Array of commit objects (repository, hash, message, author, date, url)",
         },
         { field: "count", description: "Number of commits returned" },
+        {
+          field: "failedRepositories",
+          description: "Repositories that could not be read, with the reason",
+        },
       ],
       configFields: [
         {
@@ -163,9 +167,9 @@ const bitbucketPlugin: IntegrationPlugin = {
         },
         {
           key: "repoSlug",
-          label: "Repository",
+          label: "Repositories (separate several with commas)",
           type: "template-input",
-          placeholder: "my-repo or {{NodeName.slug}}",
+          placeholder: "my-repo, other-repo or workspace/my-repo",
           example: "my-repo",
           required: true,
         },
@@ -178,7 +182,7 @@ const bitbucketPlugin: IntegrationPlugin = {
         },
         {
           key: "pageLen",
-          label: "Results to return",
+          label: "Results per repository",
           type: "number",
           min: 1,
           defaultValue: "20",
@@ -237,13 +241,17 @@ const bitbucketPlugin: IntegrationPlugin = {
     {
       slug: "list-pull-requests",
       label: "List Pull Requests",
-      description: "List pull requests in a Bitbucket repository",
+      description: "List pull requests in one or more Bitbucket repositories",
       category: "Bitbucket",
       stepFunction: "listPullRequestsStep",
       stepImportPath: "list-pull-requests",
       outputFields: [
-        { field: "pullRequests", description: "Array of pull request objects" },
+        { field: "pullRequests", description: "Array of pull request objects, each with its repository" },
         { field: "count", description: "Number of pull requests returned" },
+        {
+          field: "failedRepositories",
+          description: "Repositories that could not be read, with the reason",
+        },
       ],
       configFields: [
         {
@@ -255,9 +263,9 @@ const bitbucketPlugin: IntegrationPlugin = {
         },
         {
           key: "repoSlug",
-          label: "Repository",
+          label: "Repositories (separate several with commas)",
           type: "template-input",
-          placeholder: "my-repo or {{NodeName.slug}}",
+          placeholder: "my-repo, other-repo or workspace/my-repo",
           example: "my-repo",
           required: true,
         },
@@ -276,7 +284,7 @@ const bitbucketPlugin: IntegrationPlugin = {
         },
         {
           key: "pageLen",
-          label: "Results to return",
+          label: "Results per repository",
           type: "number",
           min: 1,
           defaultValue: "25",

@@ -55,9 +55,11 @@ A workflow is a trigger followed by steps. When a step succeeds, every step conn
 | Webhook | Something sends a `POST` request to the workflow's URL with an API key |
 | Schedule | Only in exported code. The builder saves the schedule but does not run it |
 
-**Built-in steps** are HTTP Request, Database Query and Condition. Steps after a Condition run only when it is true. To handle both outcomes, add two Conditions with opposite expressions. All other steps come from [plugins](#connections-and-plugins).
+**Built-in steps** are HTTP Request, Database Query, Condition and Data Mapper. Steps after a Condition run only when it is true. To handle both outcomes, add two Conditions with opposite expressions. All other steps come from [plugins](#connections-and-plugins).
 
 **Using data from earlier steps.** Type `@` in a field and pick a value from the menu. It is stored as `{{@nodeId:Label.field}}`. Typing `{{Label.field}}` by hand does not work, even though some placeholders show that form.
+
+**Mapping a list.** The Data Mapper step goes through a list from an earlier step, such as Jira issues, and turns each item into a line of text or a new object. Pick the list with `@`, then write a template such as `- {{item.key}}: {{item.summary}} ({{item.assignee || Unassigned}})`. `item` is the current item, the part after `||` is used when the field is empty, and `{{index}}` is the item's number. Later steps use the result as `text`, or as `items` when the output is a list of objects. The mapper formats data only. It does not run other steps once per item.
 
 **Running one step.** Right-click a step and choose **Run Only This Step**. A dialog asks for the values the step takes from earlier steps and for required settings that are empty. The step runs for real, but nothing connected after it starts. The **Runs** tab labels these runs with the step's name.
 

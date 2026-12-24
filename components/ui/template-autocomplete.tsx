@@ -137,6 +137,15 @@ const getCommonFields = (node: WorkflowNode) => {
     ];
   }
 
+  if (actionType === "Data Mapper") {
+    return [
+      node.data.config?.mapperOutput === "list"
+        ? { field: "items", description: "Mapped items" }
+        : { field: "text", description: "Mapped items as one text" },
+      { field: "count", description: "Number of items" },
+    ];
+  }
+
   // AI Gateway generate-text has dynamic output based on format/schema
   if (isActionType(actionType, "Generate Text", "ai-gateway/generate-text")) {
     const aiFormat = node.data.config?.aiFormat as string | undefined;

@@ -20,6 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TemplateBadgeInput } from "@/components/ui/template-badge-input";
+import { TemplateBadgeTextarea } from "@/components/ui/template-badge-textarea";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
   TooltipContent,
@@ -219,6 +221,100 @@ function ConditionFields({
   );
 }
 
+// Data Mapper fields component
+function DataMapperFields({
+  config,
+  onUpdateConfig,
+  disabled,
+}: {
+  config: Record<string, unknown>;
+  onUpdateConfig: (key: string, value: string) => void;
+  disabled: boolean;
+}) {
+  const isList = config?.mapperOutput === "list";
+
+  return (
+    <>
+      <div className="space-y-2">
+        <Label htmlFor="mapperList">List</Label>
+        <TemplateBadgeInput
+          disabled={disabled}
+          id="mapperList"
+          onChange={(value) => onUpdateConfig("mapperList", value)}
+          placeholder="Type @ and pick a list from an earlier step"
+          value={(config?.mapperList as string) || ""}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="mapperOutput">Output</Label>
+        <Select
+          disabled={disabled}
+          onValueChange={(value) => onUpdateConfig("mapperOutput", value)}
+          value={isList ? "list" : "text"}
+        >
+          <SelectTrigger className="w-full" id="mapperOutput">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="text">Text, for messages and prompts</SelectItem>
+            <SelectItem value="list">List of objects (JSON)</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {isList ? (
+        <div className="space-y-2">
+          <Label htmlFor="mapperFields">Fields for Each Item</Label>
+          <Textarea
+            className="font-mono"
+            disabled={disabled}
+            id="mapperFields"
+            onChange={(e) => onUpdateConfig("mapperFields", e.target.value)}
+            placeholder={
+              "ticket: {{item.key}}\ntitle: {{item.summary}}\nowner: {{item.assignee || Unassigned}}"
+            }
+            rows={5}
+            value={(config?.mapperFields as string) || ""}
+          />
+          <p className="text-muted-foreground text-xs">
+            One field per line, as name: value.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="space-y-2">
+            <Label htmlFor="mapperTemplate">Template for Each Item</Label>
+            <TemplateBadgeTextarea
+              disabled={disabled}
+              id="mapperTemplate"
+              onChange={(value) => onUpdateConfig("mapperTemplate", value)}
+              placeholder="- {{item.key}}: {{item.summary}} ({{item.assignee || Unassigned}})"
+              rows={4}
+              value={(config?.mapperTemplate as string) || ""}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="mapperEmptyText">
+              Text When the List Is Empty (Optional)
+            </Label>
+            <TemplateBadgeInput
+              disabled={disabled}
+              id="mapperEmptyText"
+              onChange={(value) => onUpdateConfig("mapperEmptyText", value)}
+              placeholder="Nothing to report"
+              value={(config?.mapperEmptyText as string) || ""}
+            />
+          </div>
+        </>
+      )}
+      <p className="text-muted-foreground text-xs">
+        {
+          "Type {{item.name}} for a field of the current item, {{item.name || text}} to use other text when it is empty, and {{index}} for its number. To see which fields an item has, open the earlier step in the Runs tab."
+        }
+      </p>
+    </>
+  );
+}
+
 // System action fields wrapper - extracts conditional rendering to reduce complexity
 function SystemActionFields({
   actionType,
@@ -256,6 +352,14 @@ function SystemActionFields({
           onUpdateConfig={onUpdateConfig}
         />
       );
+    case "Data Mapper":
+      return (
+        <DataMapperFields
+          config={config}
+          disabled={disabled}
+          onUpdateConfig={onUpdateConfig}
+        />
+      );
     default:
       return null;
   }
@@ -266,6 +370,7 @@ const SYSTEM_ACTIONS: Array<{ id: string; label: string }> = [
   { id: "HTTP Request", label: "HTTP Request" },
   { id: "Database Query", label: "Database Query" },
   { id: "Condition", label: "Condition" },
+  { id: "Data Mapper", label: "Data Mapper" },
 ];
 
 const SYSTEM_ACTION_IDS = SYSTEM_ACTIONS.map((a) => a.id);

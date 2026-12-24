@@ -192,6 +192,8 @@ System action types (built-in):
 - Database Query: {"actionType": "Database Query", "dbQuery": "SELECT * FROM table", "dbTable": "table"}
 - HTTP Request: {"actionType": "HTTP Request", "httpMethod": "POST", "endpoint": "https://api.example.com", "httpHeaders": "{}", "httpBody": "{}"}
 - Condition: {"actionType": "Condition", "condition": "{{@nodeId:Label.field}} === 'value'"}
+- Data Mapper: {"actionType": "Data Mapper", "mapperList": "{{@nodeId:Label.listField}}", "mapperOutput": "text", "mapperTemplate": "- {{item.fieldName}}: {{item.otherField || fallback}}"}
+  Loops through a list and maps every item. The output field is "text". For a list of objects, use "mapperOutput": "list" and "mapperFields": "newName: {{item.fieldName}}\\notherName: {{item.otherField}}" instead of mapperTemplate. The output field is then "items".
 
 Plugin action types (from integrations):
 ${pluginActionPrompts}

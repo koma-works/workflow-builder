@@ -59,6 +59,12 @@ const SYSTEM_ACTIONS: ActionType[] = [
     description: "Branch based on a condition",
     category: "System",
   },
+  {
+    id: "Data Mapper",
+    label: "Data Mapper",
+    description: "Loop through a list and map each item to a new format",
+    category: "System",
+  },
 ];
 
 // Combine System actions with plugin actions

@@ -56,6 +56,31 @@ const SYSTEM_ACTION_FIELDS: Record<string, ActionConfigFieldBase[]> = {
       required: true,
     },
   ],
+  "Data Mapper": [
+    {
+      key: "mapperList",
+      label: "List",
+      type: "template-input",
+      required: true,
+    },
+    {
+      key: "mapperTemplate",
+      label: "Template for Each Item",
+      type: "template-textarea",
+      required: true,
+    },
+    {
+      key: "mapperEmptyText",
+      label: "Text When the List Is Empty",
+      type: "template-input",
+    },
+    {
+      key: "mapperFields",
+      label: "Fields for Each Item",
+      type: "template-textarea",
+      required: true,
+    },
+  ],
 };
 
 function isBlank(value: unknown): boolean {
@@ -81,6 +106,12 @@ function getActiveFields(node: WorkflowNode): ActionConfigFieldBase[] {
   return fields.filter((field) => {
     if (field.key === "httpBody" && config.httpMethod === "GET") {
       return false;
+    }
+    if (field.key === "mapperFields") {
+      return config.mapperOutput === "list";
+    }
+    if (field.key === "mapperTemplate" || field.key === "mapperEmptyText") {
+      return config.mapperOutput !== "list";
     }
     return (
       !field.showWhen || config[field.showWhen.field] === field.showWhen.equals

@@ -187,14 +187,14 @@ const jiraPlugin: IntegrationPlugin = {
           label: "JQL Query",
           type: "template-textarea",
           placeholder:
-            "project = PROJ AND status != Done ORDER BY created DESC",
+            "project in (PROJ, OTHER) AND status != Done ORDER BY created DESC",
           example: "project = PROJ AND statusCategory != Done",
           rows: 3,
           required: true,
         },
         {
           key: "maxResults",
-          label: "Results to return",
+          label: "Results to return (up to 500)",
           type: "number",
           min: 1,
           defaultValue: "25",

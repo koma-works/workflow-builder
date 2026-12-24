@@ -9,6 +9,7 @@ import {
   Database,
   EyeOff,
   GitBranch,
+  ListTree,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -76,6 +77,7 @@ const SYSTEM_ACTION_LABELS: Record<string, string> = {
   "HTTP Request": "System",
   "Database Query": "Database",
   Condition: "Condition",
+  "Data Mapper": "System",
   "Execute Code": "System",
 };
 
@@ -132,6 +134,8 @@ const getProviderLogo = (actionType: string) => {
       return <Code className="size-12 text-green-300" strokeWidth={1.5} />;
     case "Condition":
       return <GitBranch className="size-12 text-pink-300" strokeWidth={1.5} />;
+    case "Data Mapper":
+      return <ListTree className="size-12 text-teal-300" strokeWidth={1.5} />;
     default:
       // Not a system action, continue to check plugin registry
       break;
