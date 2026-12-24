@@ -1,11 +1,12 @@
 import type { IntegrationPlugin } from "../registry";
 import { registerIntegration } from "../registry";
+import { DocumentResult } from "./components/document-result";
 import { AiGatewayIcon } from "./icon";
 
 const aiGatewayPlugin: IntegrationPlugin = {
   type: "ai-gateway",
   label: "AI Gateway",
-  description: "Generate text and images, review tickets and run coding agents",
+  description: "Generate text and images, explore code, review tickets and run coding agents",
 
   icon: AiGatewayIcon,
 
@@ -27,11 +28,11 @@ const aiGatewayPlugin: IntegrationPlugin = {
       id: "vercelToken",
       label: "Vercel Access Token",
       type: "password",
-      placeholder: "Only for the ticket, coding agent and pull request actions",
+      placeholder: "Only for the code, ticket and pull request actions",
       configKey: "vercelToken",
       envVar: "VERCEL_TOKEN",
       helpText:
-        "Only needed for the ticket, coding agent and pull request actions, which start a Vercel Sandbox. Create one at ",
+        "Only needed for the code, ticket and pull request actions, which start a Vercel Sandbox. Create one at ",
       helpLink: {
         text: "vercel.com/account/tokens",
         url: "https://vercel.com/account/tokens",
@@ -45,7 +46,7 @@ const aiGatewayPlugin: IntegrationPlugin = {
       configKey: "teamId",
       envVar: "VERCEL_TEAM_ID",
       helpText:
-        "Only needed for the ticket, coding agent and pull request actions. Found in team settings.",
+        "Only needed for the code, ticket and pull request actions. Found in team settings.",
     },
     {
       id: "vercelProjectId",
@@ -55,7 +56,7 @@ const aiGatewayPlugin: IntegrationPlugin = {
       configKey: "projectId",
       envVar: "VERCEL_PROJECT_ID",
       helpText:
-        "Only needed for the ticket, coding agent and pull request actions. The project that sandboxes are created in.",
+        "Only needed for the code, ticket and pull request actions. The project that sandboxes are created in.",
     },
     {
       id: "gitToken",
@@ -65,7 +66,7 @@ const aiGatewayPlugin: IntegrationPlugin = {
       configKey: "gitToken",
       envVar: "CODING_AGENT_GIT_TOKEN",
       helpText:
-        "Only needed for the ticket, coding agent and pull request actions. A GitHub or Bitbucket token that can read the repository. All but Review Ticket also need to write to it and its pull requests.",
+        "Only needed for the code, ticket and pull request actions. A GitHub or Bitbucket token that can read the repository. All but Explore Code and Review Ticket also need to write to it and its pull requests.",
     },
   ],
 
@@ -210,6 +211,79 @@ const aiGatewayPlugin: IntegrationPlugin = {
           rows: 4,
           example: "A serene mountain landscape at sunset",
           required: true,
+        },
+      ],
+    },
+    {
+      slug: "explore-code",
+      label: "Explore Code",
+      description:
+        "Read a repository and write a Markdown document about it: overview, features, architecture, structure, patterns and more",
+      category: "AI Gateway",
+      stepFunction: "exploreCodeStep",
+      stepImportPath: "explore-code",
+      outputFields: [
+        { field: "document", description: "The whole document, as Markdown" },
+        {
+          field: "summary",
+          description: "What the project is, in two or three sentences",
+        },
+        { field: "repository", description: "Repository as owner/name" },
+        { field: "branch", description: "Branch that was read" },
+        { field: "commit", description: "Commit that was read" },
+        { field: "model", description: "Model that wrote the document" },
+      ],
+      outputConfig: { type: "component", component: DocumentResult },
+      configFields: [
+        {
+          key: "repositoryUrl",
+          label: "Repository URL",
+          type: "template-input",
+          placeholder: "https://github.com/owner/repo (or bitbucket.org)",
+          example: "https://github.com/owner/repo",
+          required: true,
+        },
+        {
+          key: "exploreBranch",
+          label: "Branch to Read",
+          type: "template-input",
+          placeholder: "Leave empty for the default branch",
+          example: "",
+        },
+        {
+          key: "agentModel",
+          label: "Model",
+          type: "select",
+          defaultValue: "anthropic/claude-sonnet-5.6",
+          options: [
+            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
+            { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
+            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
+            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
+          ],
+        },
+        {
+          type: "group",
+          label: "Options",
+          fields: [
+            {
+              key: "exploreInstructions",
+              label: "Extra Instructions",
+              type: "template-textarea",
+              placeholder:
+                "For example: focus on the payment flow, or write in Estonian",
+              rows: 3,
+              example: "",
+            },
+            {
+              key: "exploreTimeoutMinutes",
+              label: "Time Limit (minutes)",
+              type: "number",
+              min: 5,
+              placeholder: "20 (up to 40 on Vercel Hobby)",
+              example: "",
+            },
+          ],
         },
       ],
     },

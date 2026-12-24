@@ -9,7 +9,7 @@ import { logStepCompleteDb, logStepStartDb } from "@/lib/workflow-logging";
 import type { AiGatewayCredentials } from "./credentials";
 
 /**
- * Steps behind the Build and Test Pull Request action.
+ * Steps behind the Build and Test Pull Request and Explore Code actions.
  *
  * Each agent runs in its own Vercel Sandbox. What an agent did is always read
  * from Vercel, never from the request that wakes the workflow, so nothing
@@ -24,13 +24,14 @@ export type PullRequestTarget = {
   host: string;
   owner: string;
   repo: string;
+  // Empty when an explorer should read the repository's default branch
   branch: string;
   baseBranch: string;
   timeoutMinutes: number;
 };
 
 export type AgentTask = {
-  kind: "build" | "test" | "fix";
+  kind: "build" | "test" | "fix" | "explore";
   name: string;
   model: string;
   prompt: string;
@@ -52,14 +53,28 @@ export type TestReport = {
   suggestions: string[];
 };
 
+export type Exploration = {
+  summary: string;
+  document: string;
+  branch: string;
+  commit: string;
+};
+
 export type AgentOutcome =
-  | { success: true; changed: boolean; summary: string; report?: TestReport }
+  | {
+      success: true;
+      changed: boolean;
+      summary: string;
+      report?: TestReport;
+      exploration?: Exploration;
+    }
   | { success: false; error: string };
 
 type AgentAnswer = {
   is_error?: boolean;
   result?: string;
-  structured_output?: TestReport;
+  // Follows the JSON schema of the agent's task
+  structured_output?: unknown;
 };
 
 class HttpError extends Error {
@@ -98,6 +113,27 @@ cd /vercel/repo
 git fetch -q --depth 50 origin "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH" >&2
 printf '%s' "$AGENT_PROMPT" | timeout -k 10 "$AGENT_TIMEOUT" claude -p --model "$AGENT_MODEL" --dangerously-skip-permissions --setting-sources user --strict-mcp-config --output-format json --json-schema "$REPORT_SCHEMA"`;
 
+// The agent only gets tools that read, and none of the repository's own hooks
+// or MCP servers. The first line says what was read.
+const EXPLORE_SCRIPT = `set -eo pipefail
+${WAKE_WORKFLOW}
+git clone -q --depth 1 \${AGENT_BRANCH:+--branch "$AGENT_BRANCH"} "$CLONE_URL" /vercel/repo >&2
+cd /vercel/repo
+echo "commit $(git rev-parse HEAD) $(git rev-parse --abbrev-ref HEAD)"
+printf '%s' "$AGENT_PROMPT" | timeout -k 10 "$AGENT_TIMEOUT" claude -p --model "$AGENT_MODEL" --tools "Read,Grep,Glob" --permission-mode dontAsk --setting-sources user --strict-mcp-config --output-format json --json-schema "$REPORT_SCHEMA"`;
+
+const EXPLORED_COMMIT_PATTERN = /^commit (\S+) (.+)$/m;
+
+const EXPLORATION_SCHEMA = {
+  type: "object",
+  properties: {
+    summary: { type: "string" },
+    document: { type: "string" },
+  },
+  required: ["summary", "document"],
+  additionalProperties: false,
+};
+
 const textList = { type: "array", items: { type: "string" } };
 const REPORT_SCHEMA = {
   type: "object",
@@ -131,6 +167,13 @@ const REPORT_SCHEMA = {
   required: ["summary", "checks", "problems", "notTested", "suggestions"],
   additionalProperties: false,
 };
+
+function getScript(kind: AgentTask["kind"]): string {
+  if (kind === "explore") {
+    return EXPLORE_SCRIPT;
+  }
+  return kind === "test" ? TEST_SCRIPT : CHANGE_SCRIPT;
+}
 
 async function startLog(
   context: StepContext | undefined,
@@ -228,12 +271,14 @@ async function stopSandbox(credentials: Credentials, sessionId: string) {
 
 /**
  * The firewall adds the credentials to outgoing requests, so no agent ever
- * holds them. The testing agent can clone the repository but not push to it.
+ * holds them. Testing and exploring agents can clone the repository but not
+ * push to it. An explorer reaches nothing else, because it only reads.
  */
 function getNetworkPolicy(
   target: PullRequestTarget,
   kind: AgentTask["kind"],
-  { apiKey, gitToken }: Credentials
+  { apiKey, gitToken }: Credentials,
+  callbackUrl: string
 ) {
   const user = target.host === "github.com" ? "x-access-token" : "x-token-auth";
   const transform = [
@@ -241,12 +286,17 @@ function getNetworkPolicy(
   ];
   const repositoryPath = `/${target.owner}/${target.repo}.git`;
   const paths =
-    kind === "test"
+    kind === "test" || kind === "explore"
       ? [
           { exact: `${repositoryPath}/info/refs` },
           { exact: `${repositoryPath}/git-upload-pack` },
         ]
       : [{ startsWith: `${repositoryPath}/` }];
+
+  const otherHosts: Record<string, []> = kind === "explore" ? {} : { "*": [] };
+  if (kind === "explore" && callbackUrl.startsWith("https://")) {
+    otherHosts[new URL(callbackUrl).hostname] = [];
+  }
 
   return {
     allow: {
@@ -254,7 +304,7 @@ function getNetworkPolicy(
         { transform: [{ headers: { Authorization: `Bearer ${apiKey}` } }] },
       ],
       [target.host]: paths.map((path) => ({ match: { path }, transform })),
-      "*": [],
+      ...otherHosts,
     },
   };
 }
@@ -296,15 +346,19 @@ export async function startAgent(
 ): Promise<RunningAgent> {
   "use step";
 
-  // Its own ID, so the node on the canvas keeps the state of the whole action
+  // Its own ID, so the node on the canvas keeps the state of the whole action.
+  // An explorer works alone, so the log of its action already says it all.
   const log = await startLog(
-    target.context && {
-      ...target.context,
-      nodeId: `${target.context.nodeId}:${task.name}`,
-      nodeName: `${target.context.nodeName}: ${task.name}`,
-    },
+    target.context && task.kind !== "explore"
+      ? {
+          ...target.context,
+          nodeId: `${target.context.nodeId}:${task.name}`,
+          nodeName: `${target.context.nodeName}: ${task.name}`,
+        }
+      : undefined,
     { branch: target.branch, model: task.model, prompt: task.prompt }
   );
+  const callbackUrl = getCallbackUrl(callbackToken);
 
   let credentials: Credentials | undefined;
   let sessionId: string | undefined;
@@ -314,11 +368,16 @@ export async function startAgent(
       await callVercel(credentials, "/v3/sandboxes", {
         body: {
           projectId: credentials.projectId,
-          name: `pull-request-${task.kind}-${crypto.randomUUID().slice(0, 8)}`,
+          name: `${task.kind === "explore" ? "code" : "pull-request"}-${task.kind}-${crypto.randomUUID().slice(0, 8)}`,
           // Room for cloning and pushing around the agent's own time limit
           timeout: (target.timeoutMinutes + 5) * 60_000,
           persistent: false,
-          networkPolicy: getNetworkPolicy(target, task.kind, credentials),
+          networkPolicy: getNetworkPolicy(
+            target,
+            task.kind,
+            credentials,
+            callbackUrl
+          ),
         },
       })
     ).json()) as { session: { id: string } };
@@ -328,9 +387,9 @@ export async function startAgent(
       await callVercel(credentials, `/v2/sandboxes/sessions/${sessionId}/cmd`, {
         body: {
           command: "bash",
-          args: ["-c", task.kind === "test" ? TEST_SCRIPT : CHANGE_SCRIPT],
+          args: ["-c", getScript(task.kind)],
           env: {
-            CALLBACK_URL: getCallbackUrl(callbackToken),
+            CALLBACK_URL: callbackUrl,
             CLONE_URL: `https://${target.host}/${target.owner}/${target.repo}.git`,
             START_BRANCH:
               task.kind === "build" ? target.baseBranch : target.branch,
@@ -340,10 +399,16 @@ export async function startAgent(
             AGENT_PROMPT: task.prompt,
             AGENT_TIMEOUT: `${target.timeoutMinutes * 60}`,
             COMMIT_MESSAGE: task.commitMessage ?? "",
-            REPORT_SCHEMA: JSON.stringify(REPORT_SCHEMA),
+            REPORT_SCHEMA: JSON.stringify(
+              task.kind === "explore" ? EXPLORATION_SCHEMA : REPORT_SCHEMA
+            ),
             ANTHROPIC_BASE_URL: "https://ai-gateway.vercel.sh/claude-code",
             ANTHROPIC_AUTH_TOKEN: "added-by-sandbox-firewall",
             ANTHROPIC_API_KEY: "",
+            // An explorer can't reach the hosts this traffic goes to
+            ...(task.kind === "explore" && {
+              CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+            }),
             GIT_TERMINAL_PROMPT: "0",
             GIT_AUTHOR_NAME: "Claude Code",
             GIT_AUTHOR_EMAIL: "noreply@anthropic.com",
@@ -427,6 +492,25 @@ async function readOutput(credentials: Credentials, agent: RunningAgent) {
   return { stdout: join("stdout"), stderr: join("stderr") };
 }
 
+function readExploration(stdout: string, answer: AgentAnswer): AgentOutcome {
+  const written = answer.structured_output as
+    | Pick<Exploration, "summary" | "document">
+    | undefined;
+  const document = written?.document.trim();
+  if (!(written && document)) {
+    return { success: false, error: "The agent did not write a document" };
+  }
+  const [, commit = "", branch = ""] =
+    stdout.match(EXPLORED_COMMIT_PATTERN) ?? [];
+  const summary = written.summary.trim();
+  return {
+    success: true,
+    changed: false,
+    summary,
+    exploration: { summary, document, branch, commit },
+  };
+}
+
 function readOutcome(
   kind: AgentTask["kind"],
   exitCode: number,
@@ -449,11 +533,14 @@ function readOutcome(
       error: reason || `The agent stopped with code ${exitCode}`,
     };
   }
+  if (kind === "explore") {
+    return readExploration(stdout, answer);
+  }
   if (kind !== "test") {
     return { success: true, changed, summary: answer.result?.trim() ?? "" };
   }
 
-  const report = answer.structured_output;
+  const report = answer.structured_output as TestReport | undefined;
   if (!report?.checks.length) {
     return { success: false, error: "The testing agent did not test anything" };
   }
