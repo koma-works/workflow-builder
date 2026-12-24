@@ -61,6 +61,8 @@ A workflow is a trigger followed by steps. When a step succeeds, every step conn
 
 **Running one step.** Right-click a step and choose **Run Only This Step**. A dialog asks for the values the step takes from earlier steps and for required settings that are empty. The step runs for real, but nothing connected after it starts. The **Runs** tab labels these runs with the step's name.
 
+**Overview.** The start page lists the workflows of the group you are working in, and shows which ones are running and how the last run ended. It also lists your groups. It updates by itself every few seconds while something runs.
+
 **Building with AI.** The prompt box on the canvas creates or edits a workflow from a description. It needs `AI_GATEWAY_API_KEY` on the server.
 
 ## Groups and access

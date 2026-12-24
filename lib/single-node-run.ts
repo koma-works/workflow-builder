@@ -31,7 +31,7 @@ export type NodeReference = {
 const REFERENCE_PATTERN = /\{\{@([^:]+):([^}]+)\}\}/g;
 
 // Marks a single-step run in the stored execution input
-const RUN_MARKER = "_singleNodeRun";
+export const SINGLE_NODE_RUN_KEY = "_singleNodeRun";
 
 // Settings of the built-in actions, which are not in the plugin registry
 const SYSTEM_ACTION_FIELDS: Record<string, ActionConfigFieldBase[]> = {
@@ -198,14 +198,14 @@ export function markSingleNodeRun(
 ): Record<string, unknown> {
   return {
     ...input,
-    [RUN_MARKER]: { nodeId: node.id, nodeName: getNodeName(node) },
+    [SINGLE_NODE_RUN_KEY]: { nodeId: node.id, nodeName: getNodeName(node) },
   };
 }
 
 /** The step's name if this execution ran a single step, otherwise null */
 export function getSingleNodeRunName(input: unknown): string | null {
   const marker = (input as Record<string, unknown> | null | undefined)?.[
-    RUN_MARKER
+    SINGLE_NODE_RUN_KEY
   ] as { nodeName?: unknown } | undefined;
   return typeof marker?.nodeName === "string" ? marker.nodeName : null;
 }

@@ -587,3 +587,21 @@ export const clearNodeStatusesAtom = atom(null, (get, set) => {
   }));
   set(nodesAtom, newNodes);
 });
+
+// Forget the open workflow, for pages that leave the editor. A pending autosave
+// still runs, because it keeps its own copy of the workflow.
+export const resetEditorAtom = atom(null, (_get, set) => {
+  set(currentWorkflowIdAtom, null);
+  set(currentWorkflowNameAtom, "");
+  set(nodesAtom, []);
+  set(edgesAtom, []);
+  set(selectedNodeAtom, null);
+  set(selectedEdgeAtom, null);
+  set(selectedExecutionIdAtom, null);
+  set(executionLogsAtom, {});
+  set(isExecutingAtom, false);
+  set(hasUnsavedChangesAtom, false);
+  set(workflowNotFoundAtom, false);
+  set(historyAtom, []);
+  set(futureAtom, []);
+});

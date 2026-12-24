@@ -11,18 +11,15 @@ export default function WorkflowsPage() {
     const redirectToWorkflow = async () => {
       try {
         const workflows = await api.workflow.getAll();
-        // Filter out the auto-save workflow
-        const filtered = workflows.filter((w) => w.name !== "__current__");
-
-        if (filtered.length > 0) {
+        if (workflows.length > 0) {
           // Sort by updatedAt descending to get most recent
-          const mostRecent = filtered.sort(
+          const mostRecent = workflows.sort(
             (a, b) =>
               new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
           )[0];
           router.replace(`/workflows/${mostRecent.id}`);
         } else {
-          // No workflows, redirect to homepage
+          // No workflows, redirect to the overview
           router.replace("/");
         }
       } catch (error) {

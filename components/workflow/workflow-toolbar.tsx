@@ -8,6 +8,7 @@ import {
   Copy,
   Download,
   Globe,
+  LayoutGrid,
   Loader2,
   Lock,
   Play,
@@ -20,6 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import { nanoid } from "nanoid";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -1460,18 +1462,16 @@ function WorkflowMenuComponent({
               asChild
               className="flex items-center justify-between"
             >
-              <a href="/">
+              <Link href="/workflows/new">
                 New Workflow{" "}
                 {!workflowId && <Check className="size-4 shrink-0" />}
-              </a>
+              </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {state.allWorkflows.length === 0 ? (
               <DropdownMenuItem disabled>No workflows found</DropdownMenuItem>
             ) : (
-              state.allWorkflows
-                .filter((w) => w.name !== "__current__")
-                .map((workflow) => (
+              state.allWorkflows.map((workflow) => (
                   <DropdownMenuItem
                     className="flex items-center justify-between"
                     key={workflow.id}
@@ -1509,6 +1509,17 @@ export const WorkflowToolbar = ({ workflowId }: WorkflowToolbarProps) => {
         position="top-left"
       >
         <div className="flex items-center gap-2">
+          <Button
+            asChild
+            className="border hover:bg-black/5 dark:hover:bg-white/5"
+            size="icon"
+            title="Overview"
+            variant="secondary"
+          >
+            <Link aria-label="Overview" href="/">
+              <LayoutGrid className="size-4" />
+            </Link>
+          </Button>
           <WorkflowMenuComponent
             actions={actions}
             state={state}

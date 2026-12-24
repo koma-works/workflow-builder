@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import {
   AuthDialog,
   isSingleProviderSignInInitiated,
@@ -37,13 +36,15 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useSwitchGroup } from "@/hooks/use-switch-group";
 import { api } from "@/lib/api-client";
 import { signOut, useSession } from "@/lib/auth-client";
 
 export const UserMenu = () => {
-  const { data: session, isPending, refetch: refetchSession } = useSession();
+  const { data: session, isPending } = useSession();
   const { theme, setTheme } = useTheme();
   const { open: openOverlay } = useOverlay();
+  const switchGroup = useSwitchGroup();
   const [providerId, setProviderId] = useState<string | null>(null);
 
   // Fetch provider info when session is available
@@ -61,22 +62,6 @@ export const UserMenu = () => {
   const groups = session?.groups ?? [];
   const activeGroup =
     groups.find((g) => g.id === session?.activeGroupId) ?? null;
-
-  const handleSwitchGroup = async (groupId: string) => {
-    if (groupId === activeGroup?.id) {
-      return;
-    }
-    try {
-      await api.group.setActive(groupId);
-      await refetchSession();
-      const name = groups.find((g) => g.id === groupId)?.name;
-      toast.success(`Switched to ${name ?? "group"}`);
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to switch group"
-      );
-    }
-  };
 
   const handleLogout = async () => {
     await signOut();
@@ -190,7 +175,7 @@ export const UserMenu = () => {
             {groups.map((group) => (
               <DropdownMenuItem
                 key={group.id}
-                onClick={() => handleSwitchGroup(group.id)}
+                onClick={() => switchGroup(group)}
               >
                 <GroupLogo className="size-5" group={group} />
                 <span className="flex-1 truncate">{group.name}</span>

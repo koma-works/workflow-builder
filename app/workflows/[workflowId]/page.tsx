@@ -679,7 +679,7 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
               The workflow you're looking for doesn't exist or has been deleted.
             </p>
             <Button asChild>
-              <Link href="/">New Workflow</Link>
+              <Link href="/">Back to overview</Link>
             </Button>
           </div>
         </div>

@@ -9,6 +9,7 @@ import type {
   GroupSummary,
   InviteInfo,
 } from "./groups-shared";
+import type { Overview } from "./overview-shared";
 import type { SingleNodeRunRequest } from "./single-node-run";
 import type { IntegrationConfig, IntegrationType } from "./types/integration";
 import type { WorkflowEdge, WorkflowNode } from "./workflow-store";
@@ -683,6 +684,11 @@ export const aiGatewayApi = {
     }),
 };
 
+// Overview API
+export const overviewApi = {
+  get: () => apiCall<Overview>("/api/overview"),
+};
+
 // Groups API (multi-tenancy)
 export const groupApi = {
   getAll: () => apiCall<GroupSummary[]>("/api/groups"),
@@ -787,6 +793,7 @@ export const api = {
   ai: aiApi,
   aiGateway: aiGatewayApi,
   group: groupApi,
+  overview: overviewApi,
   integration: integrationApi,
   user: userApi,
   workflow: workflowApi,

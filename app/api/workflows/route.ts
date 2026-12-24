@@ -1,12 +1,8 @@
-import { and, desc } from "drizzle-orm";
+import { desc } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import {
-  accessibleWorkflowCondition,
-  activeGroupWorkflowCondition,
-  resolveActiveGroupId,
-} from "@/lib/db/groups";
+import { resolveActiveGroupId, workflowListCondition } from "@/lib/db/groups";
 import { workflows } from "@/lib/db/schema";
 
 export async function GET(request: Request) {
@@ -25,14 +21,7 @@ export async function GET(request: Request) {
     const userWorkflows = await db
       .select()
       .from(workflows)
-      .where(
-        activeGroupId
-          ? and(
-              accessibleWorkflowCondition(session.user.id),
-              activeGroupWorkflowCondition(session.user.id, activeGroupId)
-            )
-          : accessibleWorkflowCondition(session.user.id)
-      )
+      .where(workflowListCondition(session.user.id, activeGroupId))
       .orderBy(desc(workflows.updatedAt));
 
     const mappedWorkflows = userWorkflows.map((workflow) => ({

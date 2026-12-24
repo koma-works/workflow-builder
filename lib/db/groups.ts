@@ -7,11 +7,13 @@ import {
   eq,
   inArray,
   isNull,
+  ne,
   notInArray,
   or,
   type SQL,
   sql,
 } from "drizzle-orm";
+import { CURRENT_WORKFLOW_NAME } from "../constants";
 import type { GroupRole } from "../groups-shared";
 import { db } from "./index";
 import {
@@ -193,6 +195,23 @@ export function activeGroupWorkflowCondition(
     inArray(workflows.id, inGroup),
     and(eq(workflows.userId, userId), notInArray(workflows.id, inAnyGroup))
   ) as SQL;
+}
+
+/**
+ * SQL condition for the user's workflow list: every accessible workflow, scoped
+ * to the group they're working in if they have one.
+ */
+export function workflowListCondition(
+  userId: string,
+  activeGroupId: string | null
+): SQL | undefined {
+  return and(
+    accessibleWorkflowCondition(userId),
+    activeGroupId
+      ? activeGroupWorkflowCondition(userId, activeGroupId)
+      : undefined,
+    ne(workflows.name, CURRENT_WORKFLOW_NAME)
+  );
 }
 
 export async function createGroup(name: string, ownerId: string) {

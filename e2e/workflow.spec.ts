@@ -2,10 +2,18 @@ import { expect, test } from "@playwright/test";
 
 const SELECTED_CLASS_REGEX = /selected/;
 
+test("overview asks signed-out visitors to sign in", async ({ page }) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(
+    page.getByRole("heading", { name: "Sign in to see your workflows" })
+  ).toBeVisible();
+  await expect(page.locator('[data-testid="workflow-canvas"]')).toHaveCount(0);
+});
+
 test.describe("Workflow Editor", () => {
   test.beforeEach(async ({ page }) => {
-    // Navigate to the homepage which has an embedded workflow canvas
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    // Navigate to the new workflow page, which has the canvas
+    await page.goto("/workflows/new", { waitUntil: "domcontentloaded" });
     // Wait for the canvas to be ready
     await page.waitForSelector('[data-testid="workflow-canvas"]', {
       state: "visible",
