@@ -1,18 +1,3 @@
-/**
- * STEP FUNCTION TEMPLATE
- *
- * This file contains the server-side execution logic for your action.
- *
- * Structure:
- * 1. `stepHandler` - Core logic that receives credentials as a parameter
- * 2. `postMessageStep` - Entry point that fetches credentials and wraps with logging
- *
- * TODO:
- * 1. Update the input/result types to match your action's fields
- * 2. Implement your API call logic in stepHandler
- * 3. The step function must be exported and match the name in index.ts
- */
-
 import "server-only";
 
 import { fetchCredentials } from "@/lib/credential-fetcher";
@@ -20,55 +5,99 @@ import { type StepInput, withStepLogging } from "@/lib/steps/step-handler";
 import { getErrorMessage } from "@/lib/utils";
 import type { GoogleChatCredentials } from "../credentials";
 
-// TODO: Customize result fields for your action
 type PostMessageResult =
-  | { success: true; resultId: string }
-  | { success: false; error: string };
+  | { success: true; data: { messageName: string; threadName: string } }
+  | { success: false; error: { message: string } };
 
-// Core input fields
 export type PostMessageCoreInput = {
-  spaceId: string;
   message: string;
-  threadKey: string;
-  userDisplayName: string;
-  userImageUrl: string;
-  userEmail: string;
-  userRole: string;
+  threadKey?: string;
 };
 
-// Full input includes integrationId and step context
 export type PostMessageInput = StepInput &
   PostMessageCoreInput & {
     integrationId?: string;
   };
 
 /**
- * Core logic
+ * Core logic - portable between app and export
  */
 async function stepHandler(
   input: PostMessageCoreInput,
   credentials: GoogleChatCredentials
 ): Promise<PostMessageResult> {
+  type ChatResponse = {
+    name?: string;
+    thread?: { name?: string };
+    error?: { message?: string };
+  };
 
+  const fail = (message: string) => ({
+    success: false as const,
+    error: { message },
+  });
+
+  const webhookUrl = credentials.GOOGLE_CHAT_WEBHOOK_URL?.trim();
+  if (!webhookUrl) {
+    return fail(
+      "GOOGLE_CHAT_WEBHOOK_URL is not configured. Please add it in Project Integrations."
+    );
+  }
+
+  // Never put the URL in an error, because it contains the webhook's token
+  const url = URL.canParse(webhookUrl) ? new URL(webhookUrl) : null;
+  if (url?.origin !== "https://chat.googleapis.com") {
+    return fail(
+      "GOOGLE_CHAT_WEBHOOK_URL is not a Google Chat webhook URL. Copy the full URL from the space's webhook settings."
+    );
+  }
+
+  if (!input.message?.trim()) {
+    return fail("Message is required");
+  }
+
+  const threadKey = input.threadKey?.trim();
+  if (threadKey) {
+    // Without this option Google ignores the thread key
+    url.searchParams.set(
+      "messageReplyOption",
+      "REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD"
+    );
+  }
 
   try {
-    // Your API call or business logic here
-    // Example:
-    // const client = new MyClient(apiKey);
-    // const result = await client.doSomething(input.fieldA);
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({
+        text: input.message,
+        ...(threadKey ? { thread: { threadKey } } : {}),
+      }),
+    });
+    const result = (await response.json().catch(() => ({}))) as ChatResponse;
 
+    if (!response.ok) {
+      return fail(
+        `Failed to send Google Chat message: ${result.error?.message || `HTTP ${response.status}`}`
+      );
+    }
 
-    return { success: true, resultId: "123" };
-  } catch (error) {
     return {
-      success: false,
-      error: `Failed to execute action: ${getErrorMessage(error)}`,
+      success: true,
+      data: {
+        messageName: result.name || "",
+        threadName: result.thread?.name || "",
+      },
     };
+  } catch (error) {
+    return fail(
+      `Failed to send Google Chat message: ${getErrorMessage(error)}`
+    );
   }
 }
 
 /**
- * Step entry point
+ * App entry point - fetches credentials and wraps with logging
  */
 export async function postMessageStep(
   input: PostMessageInput
@@ -81,5 +110,6 @@ export async function postMessageStep(
 
   return withStepLogging(input, () => stepHandler(input, credentials));
 }
+postMessageStep.maxRetries = 0;
 
 export const _integrationType = "google-chat";

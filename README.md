@@ -142,8 +142,6 @@ A plugin adds an outside service to the builder. Add your credentials once under
 - **Webflow**: List Sites, Get Site, Publish Site
 <!-- PLUGINS:END -->
 
-Google Chat is a placeholder. Its step reports success but does not send anything yet.
-
 ### What each connection needs
 
 | Plugin | Credentials |
@@ -157,6 +155,7 @@ Google Chat is a placeholder. Its step reports success but does not send anythin
 | Firebase (FCM) | Service account JSON. Project ID is optional |
 | Firecrawl | API key |
 | GitHub | Personal access token |
+| Google Chat | Incoming webhook URL for the space |
 | Jira | Site URL, Atlassian email and API token |
 | Linear | API key. Team ID is optional |
 | Perplexity | API key |
@@ -633,7 +632,6 @@ It answers right away with an `executionId`. Follow each step in the workflow's 
 ## Known limitations
 
 - Schedule triggers don't run in the builder.
-- The Google Chat plugin doesn't send messages yet.
 - Build and Test Pull Request does nothing in exported code. The export only has an empty placeholder for it.
 - Exporting a workflow as code is experimental. Steps that use values from earlier steps need fixing by hand in the exported project.
 - There is no import button for workflows. Use `POST /api/workflows/create` while signed in, as the script above does.

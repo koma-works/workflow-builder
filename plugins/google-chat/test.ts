@@ -1,57 +1,33 @@
 /**
- * TEST FUNCTION TEMPLATE
- *
- * This function validates credentials when users click "Test Connection".
- * It should verify credentials are valid without performing destructive actions.
- *
- * The function is lazy-loaded via getTestFunction() in index.ts to avoid
- * bundling server-side code in the client.
- *
- * Approaches for testing:
- * 1. Format validation (e.g., check API key prefix)
- * 2. Lightweight API call (e.g., fetch user info, list resources)
- * 3. Dedicated test endpoint if the API provides one
+ * Checks the webhook URL's format only. Google has no read-only call for
+ * webhooks, so a live check would post a message to the space.
  */
-
 export async function testGoogleChat(credentials: Record<string, string>) {
-  try {
-    const apiKey = credentials.GOOGLE_CHAT_API_KEY;
+  const webhookUrl = credentials.GOOGLE_CHAT_WEBHOOK_URL?.trim();
 
-    // Validate API key is provided
-    if (!apiKey) {
-      return {
-        success: false,
-        error: "GOOGLE_CHAT_API_KEY is required",
-      };
-    }
+  if (!webhookUrl) {
+    return { success: false, error: "GOOGLE_CHAT_WEBHOOK_URL is required" };
+  }
 
-    // Option 1: Format validation (if API keys have a known format)
-    // if (!apiKey.startsWith("sk_")) {
-    //   return {
-    //     success: false,
-    //     error: "Invalid API key format. API keys should start with 'sk_'",
-    //   };
-    // }
-
-    // Option 2: Make a lightweight API call to verify the key works
-    const response = await fetch("https://api.google-chat.com/v1/test", {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-    });
-
-    if (response.ok) {
-      return { success: true };
-    }
-
-    const error = await response.text();
-    return { success: false, error: error || "Invalid API key" };
-  } catch (error) {
+  const url = URL.canParse(webhookUrl) ? new URL(webhookUrl) : null;
+  if (
+    url?.origin !== "https://chat.googleapis.com" ||
+    !/^\/v1\/spaces\/[^/]+\/messages$/.test(url.pathname)
+  ) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error:
+        "Invalid webhook URL. It should look like https://chat.googleapis.com/v1/spaces/.../messages?key=...&token=...",
     };
   }
+
+  if (!(url.searchParams.get("key") && url.searchParams.get("token"))) {
+    return {
+      success: false,
+      error:
+        "The webhook URL is missing its key or token. Copy the full URL from Google Chat.",
+    };
+  }
+
+  return { success: true };
 }

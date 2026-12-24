@@ -1,8 +1,3 @@
-/**
- * CREDENTIALS TYPE
- *
- * Defines the credential fields for your integration.
- */
-
 export type GoogleChatCredentials = {
+  GOOGLE_CHAT_WEBHOOK_URL?: string;
 };
