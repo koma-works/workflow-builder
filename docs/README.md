@@ -6,3 +6,4 @@
 
 - Ticket to pull request flow
 ![TICKET](ticket_to_pull_request_flow.png)
+![Example](wf-example.png)
