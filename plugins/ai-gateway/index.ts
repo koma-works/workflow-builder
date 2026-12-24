@@ -77,8 +77,8 @@ const aiGatewayPlugin: IntegrationPlugin = {
   },
 
   dependencies: {
-    ai: "^5.0.296",
-    openai: "^6.49.0",
+    ai: "^7.1.18",
+    openai: "^7.82.1",
     "@google/genai": "^1.28.0",
     zod: "^4.6.7",
   },

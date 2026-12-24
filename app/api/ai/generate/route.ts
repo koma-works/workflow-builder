@@ -326,7 +326,7 @@ Example: If user says "connect node A to node B", output:
 
     const result = streamText({
       model: "anthropic/claude-opus-5.5",
-      system: getSystemPrompt(),
+      instructions: getSystemPrompt(),
       prompt: userPrompt,
     });
 
