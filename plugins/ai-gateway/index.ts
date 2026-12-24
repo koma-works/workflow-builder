@@ -27,11 +27,11 @@ const aiGatewayPlugin: IntegrationPlugin = {
       id: "vercelToken",
       label: "Vercel Access Token",
       type: "password",
-      placeholder: "Only for the ticket and coding agent actions",
+      placeholder: "Only for the ticket, coding agent and pull request actions",
       configKey: "vercelToken",
       envVar: "VERCEL_TOKEN",
       helpText:
-        "Only needed for Review Ticket and Run Coding Agent, which start a Vercel Sandbox. Create one at ",
+        "Only needed for the ticket, coding agent and pull request actions, which start a Vercel Sandbox. Create one at ",
       helpLink: {
         text: "vercel.com/account/tokens",
         url: "https://vercel.com/account/tokens",
@@ -45,7 +45,7 @@ const aiGatewayPlugin: IntegrationPlugin = {
       configKey: "teamId",
       envVar: "VERCEL_TEAM_ID",
       helpText:
-        "Only needed for Review Ticket and Run Coding Agent. Found in team settings.",
+        "Only needed for the ticket, coding agent and pull request actions. Found in team settings.",
     },
     {
       id: "vercelProjectId",
@@ -55,7 +55,7 @@ const aiGatewayPlugin: IntegrationPlugin = {
       configKey: "projectId",
       envVar: "VERCEL_PROJECT_ID",
       helpText:
-        "Only needed for Review Ticket and Run Coding Agent. The project that sandboxes are created in.",
+        "Only needed for the ticket, coding agent and pull request actions. The project that sandboxes are created in.",
     },
     {
       id: "gitToken",
@@ -65,7 +65,7 @@ const aiGatewayPlugin: IntegrationPlugin = {
       configKey: "gitToken",
       envVar: "CODING_AGENT_GIT_TOKEN",
       helpText:
-        "Only needed for Review Ticket and Run Coding Agent. A GitHub or Bitbucket token that can read the repository, and for Run Coding Agent also write to it and its pull requests.",
+        "Only needed for the ticket, coding agent and pull request actions. A GitHub or Bitbucket token that can read the repository. All but Review Ticket also need to write to it and its pull requests.",
     },
   ],
 
@@ -406,6 +406,129 @@ const aiGatewayPlugin: IntegrationPlugin = {
               type: "number",
               min: 5,
               placeholder: "30 (Vercel Hobby allows up to 45)",
+              example: "",
+            },
+          ],
+        },
+      ],
+    },
+    {
+      slug: "build-and-test-pull-request",
+      label: "Build and Test Pull Request",
+      description:
+        "Have a coding agent open a pull request, then test it and send problems back to the coding agent until it passes",
+      category: "AI Gateway",
+      stepFunction: "buildAndTestPullRequestStep",
+      stepImportPath: "build-and-test-pull-request",
+      outputFields: [
+        {
+          field: "passed",
+          description:
+            "True when the last testing round found no problems. False when problems are left for a person",
+        },
+        { field: "pullRequestUrl", description: "Link to the pull request" },
+        { field: "pullRequestNumber", description: "Pull request number" },
+        { field: "branch", description: "Branch of the pull request" },
+        { field: "rounds", description: "Number of testing rounds that ran" },
+        { field: "summary", description: "Summary of the last testing round" },
+        {
+          field: "problems",
+          description: "Problems that are left, as Markdown. Empty when passed",
+        },
+      ],
+      configFields: [
+        {
+          key: "ticketTitle",
+          label: "Ticket Title",
+          type: "template-input",
+          placeholder: "{{GetIssue.key}} {{GetIssue.summary}}",
+          example: "{{GetIssue.key}} {{GetIssue.summary}}",
+        },
+        {
+          key: "ticketDescription",
+          label: "Ticket Description",
+          type: "template-textarea",
+          placeholder:
+            "Describe the work, or use {{GetIssue.description}} from an earlier step",
+          rows: 6,
+          example: "{{GetIssue.description}}",
+          required: true,
+        },
+        {
+          key: "repositoryUrl",
+          label: "Repository URL",
+          type: "template-input",
+          placeholder: "https://github.com/owner/repo (or bitbucket.org)",
+          example: "https://github.com/owner/repo",
+          required: true,
+        },
+        {
+          key: "baseBranch",
+          label: "Base Branch",
+          type: "template-input",
+          placeholder: "main",
+          defaultValue: "main",
+        },
+        {
+          key: "agentModel",
+          label: "Coding Model",
+          type: "select",
+          defaultValue: "anthropic/claude-opus-5.6",
+          options: [
+            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
+            { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
+            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
+            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
+          ],
+        },
+        {
+          key: "testModel",
+          label: "Testing Model",
+          type: "select",
+          defaultValue: "anthropic/claude-sonnet-5.6",
+          options: [
+            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
+            { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
+            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
+            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
+          ],
+        },
+        {
+          key: "maxTestRounds",
+          label: "Testing Rounds (at most)",
+          type: "number",
+          min: 1,
+          defaultValue: "3",
+          placeholder: "3 (up to 10)",
+          example: "3",
+        },
+        {
+          type: "group",
+          label: "Options",
+          fields: [
+            {
+              key: "agentInstructions",
+              label: "Coding Instructions",
+              type: "template-textarea",
+              placeholder: "For example: add tests, do not change the API",
+              rows: 3,
+              example: "",
+            },
+            {
+              key: "testInstructions",
+              label: "Testing Instructions",
+              type: "template-textarea",
+              placeholder:
+                "For example: run pnpm test, then start the app and try the new page",
+              rows: 3,
+              example: "",
+            },
+            {
+              key: "timeoutMinutes",
+              label: "Time Limit per Agent (minutes)",
+              type: "number",
+              min: 5,
+              placeholder: "30 (up to 40 on Vercel Hobby)",
               example: "",
             },
           ],

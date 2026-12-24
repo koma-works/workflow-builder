@@ -1,0 +1,614 @@
+import "server-only";
+
+import { FatalError } from "workflow";
+import { fetchCredentials } from "@/lib/credential-fetcher";
+import type { StepContext } from "@/lib/steps/step-handler";
+import { getErrorMessage } from "@/lib/utils";
+import { redactSensitiveData } from "@/lib/utils/redact";
+import { logStepCompleteDb, logStepStartDb } from "@/lib/workflow-logging";
+import type { AiGatewayCredentials } from "./credentials";
+
+/**
+ * Steps behind the Build and Test Pull Request action.
+ *
+ * Each agent runs in its own Vercel Sandbox. What an agent did is always read
+ * from Vercel, never from the request that wakes the workflow, so nothing
+ * inside a sandbox can report a result on its own behalf.
+ */
+
+type LogEntry = { logId: string; startTime: number };
+
+export type PullRequestTarget = {
+  integrationId?: string;
+  context?: StepContext;
+  host: string;
+  owner: string;
+  repo: string;
+  branch: string;
+  baseBranch: string;
+  timeoutMinutes: number;
+};
+
+export type AgentTask = {
+  kind: "build" | "test" | "fix";
+  name: string;
+  model: string;
+  prompt: string;
+  commitMessage?: string;
+};
+
+export type RunningAgent = {
+  kind: AgentTask["kind"];
+  sessionId: string;
+  commandId: string;
+  log: LogEntry;
+};
+
+export type TestReport = {
+  summary: string;
+  checks: { name: string; passed: boolean }[];
+  problems: { title: string; details: string; location: string }[];
+  notTested: string[];
+  suggestions: string[];
+};
+
+export type AgentOutcome =
+  | { success: true; changed: boolean; summary: string; report?: TestReport }
+  | { success: false; error: string };
+
+type AgentAnswer = {
+  is_error?: boolean;
+  result?: string;
+  structured_output?: TestReport;
+};
+
+class HttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const NO_CHANGES_EXIT_CODE = 3;
+const TIMEOUT_EXIT_CODES = [124, 137];
+
+// Wakes the workflow when the script ends, however it ends. The address only
+// says "look now" and carries no result, so it is fine for the agent to see it.
+const WAKE_WORKFLOW = `trap '[ -z "$CALLBACK_URL" ] || curl -sS -m 20 -o /dev/null -X POST "$CALLBACK_URL" >&2 || true' EXIT`;
+
+const CHANGE_SCRIPT = `set -eo pipefail
+${WAKE_WORKFLOW}
+git clone -q --depth 50 --branch "$START_BRANCH" "$CLONE_URL" /vercel/repo >&2
+cd /vercel/repo
+git fetch -q --depth 50 origin "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH" >&2
+git checkout -q -B "$AGENT_BRANCH" >&2
+start=$(git rev-parse HEAD)
+printf '%s' "$AGENT_PROMPT" | timeout -k 10 "$AGENT_TIMEOUT" claude -p --model "$AGENT_MODEL" --dangerously-skip-permissions --output-format json
+git add -A >&2
+git diff --cached --quiet || git commit -q --no-verify -m "$COMMIT_MESSAGE" >&2
+[ "$(git rev-parse HEAD)" != "$start" ] || exit ${NO_CHANGES_EXIT_CODE}
+git push -q --no-verify origin "HEAD:refs/heads/$AGENT_BRANCH" >&2`;
+
+const TEST_SCRIPT = `set -eo pipefail
+${WAKE_WORKFLOW}
+git clone -q --depth 50 --branch "$AGENT_BRANCH" "$CLONE_URL" /vercel/repo >&2
+cd /vercel/repo
+git fetch -q --depth 50 origin "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH" >&2
+printf '%s' "$AGENT_PROMPT" | timeout -k 10 "$AGENT_TIMEOUT" claude -p --model "$AGENT_MODEL" --dangerously-skip-permissions --setting-sources user --strict-mcp-config --output-format json --json-schema "$REPORT_SCHEMA"`;
+
+const textList = { type: "array", items: { type: "string" } };
+const REPORT_SCHEMA = {
+  type: "object",
+  properties: {
+    summary: { type: "string" },
+    checks: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { name: { type: "string" }, passed: { type: "boolean" } },
+        required: ["name", "passed"],
+        additionalProperties: false,
+      },
+    },
+    problems: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          details: { type: "string" },
+          location: { type: "string" },
+        },
+        required: ["title", "details", "location"],
+        additionalProperties: false,
+      },
+    },
+    notTested: textList,
+    suggestions: textList,
+  },
+  required: ["summary", "checks", "problems", "notTested", "suggestions"],
+  additionalProperties: false,
+};
+
+async function startLog(
+  context: StepContext | undefined,
+  input: unknown
+): Promise<LogEntry> {
+  if (context?.executionId) {
+    try {
+      return await logStepStartDb({
+        executionId: context.executionId,
+        nodeId: context.nodeId,
+        nodeName: context.nodeName,
+        nodeType: context.nodeType,
+        input: redactSensitiveData(input),
+      });
+    } catch (error) {
+      console.error("[Pull Request Agents] Failed to log start:", error);
+    }
+  }
+  return { logId: "", startTime: Date.now() };
+}
+
+async function completeLog(
+  log: LogEntry,
+  result: { output?: unknown; error?: string }
+): Promise<void> {
+  if (!log.logId) {
+    return;
+  }
+  try {
+    await logStepCompleteDb({
+      ...log,
+      status: result.error === undefined ? "success" : "error",
+      output: redactSensitiveData(result.output),
+      error: result.error,
+    });
+  } catch (error) {
+    console.error("[Pull Request Agents] Failed to log completion:", error);
+  }
+}
+
+async function getCredentials(integrationId?: string) {
+  const credentials: AiGatewayCredentials = integrationId
+    ? await fetchCredentials(integrationId)
+    : {};
+  const apiKey = credentials.AI_GATEWAY_API_KEY;
+  const vercelToken = credentials.VERCEL_TOKEN;
+  const teamId = credentials.VERCEL_TEAM_ID;
+  const projectId = credentials.VERCEL_PROJECT_ID;
+  const gitToken = credentials.CODING_AGENT_GIT_TOKEN;
+  if (!(apiKey && vercelToken && teamId && projectId && gitToken)) {
+    throw new FatalError(
+      "AI_GATEWAY_API_KEY, VERCEL_TOKEN, VERCEL_TEAM_ID, VERCEL_PROJECT_ID and CODING_AGENT_GIT_TOKEN must be configured. Please add them in Project Integrations."
+    );
+  }
+  return { apiKey, vercelToken, teamId, projectId, gitToken };
+}
+
+type Credentials = Awaited<ReturnType<typeof getCredentials>>;
+
+async function callVercel(
+  credentials: Credentials,
+  path: string,
+  options: { body?: unknown; wait?: boolean; signal?: AbortSignal } = {}
+): Promise<Response> {
+  const query = new URLSearchParams({ teamId: credentials.teamId });
+  if (options.wait) {
+    query.set("wait", "true");
+  }
+  const response = await fetch(`https://api.vercel.com${path}?${query}`, {
+    method: options.body === undefined ? "GET" : "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${credentials.vercelToken}`,
+    },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
+  });
+  if (!response.ok) {
+    const result = (await response.json().catch(() => ({}))) as {
+      error?: { message?: string };
+    };
+    throw new HttpError(
+      response.status,
+      result.error?.message || `HTTP ${response.status}`
+    );
+  }
+  return response;
+}
+
+async function stopSandbox(credentials: Credentials, sessionId: string) {
+  await callVercel(credentials, `/v2/sandboxes/sessions/${sessionId}/stop`, {
+    body: {},
+  }).catch(() => undefined);
+}
+
+/**
+ * The firewall adds the credentials to outgoing requests, so no agent ever
+ * holds them. The testing agent can clone the repository but not push to it.
+ */
+function getNetworkPolicy(
+  target: PullRequestTarget,
+  kind: AgentTask["kind"],
+  { apiKey, gitToken }: Credentials
+) {
+  const user = target.host === "github.com" ? "x-access-token" : "x-token-auth";
+  const transform = [
+    { headers: { Authorization: `Basic ${btoa(`${user}:${gitToken}`)}` } },
+  ];
+  const repositoryPath = `/${target.owner}/${target.repo}.git`;
+  const paths =
+    kind === "test"
+      ? [
+          { exact: `${repositoryPath}/info/refs` },
+          { exact: `${repositoryPath}/git-upload-pack` },
+        ]
+      : [{ startsWith: `${repositoryPath}/` }];
+
+  return {
+    allow: {
+      "ai-gateway.vercel.sh": [
+        { transform: [{ headers: { Authorization: `Bearer ${apiKey}` } }] },
+      ],
+      [target.host]: paths.map((path) => ({ match: { path }, transform })),
+      "*": [],
+    },
+  };
+}
+
+// The workflow also checks on a timer, so an address that the sandbox can't
+// reach (localhost, a protected preview) only means it notices later
+function getCallbackUrl(token: string): string {
+  const base =
+    process.env.BETTER_AUTH_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
+  return base
+    ? `${base.replace(/\/+$/, "")}/.well-known/workflow/v1/webhook/${encodeURIComponent(token)}`
+    : "";
+}
+
+export async function startAction(
+  context: StepContext | undefined,
+  input: unknown
+): Promise<LogEntry> {
+  "use step";
+  return await startLog(context, input);
+}
+startAction.maxRetries = 0;
+
+export async function completeAction(
+  log: LogEntry,
+  result: { output?: unknown; error?: string }
+): Promise<void> {
+  "use step";
+  await completeLog(log, result);
+}
+
+/** Starts an agent in a new sandbox and returns while it is still working */
+export async function startAgent(
+  target: PullRequestTarget,
+  task: AgentTask,
+  callbackToken: string
+): Promise<RunningAgent> {
+  "use step";
+
+  // Its own ID, so the node on the canvas keeps the state of the whole action
+  const log = await startLog(
+    target.context && {
+      ...target.context,
+      nodeId: `${target.context.nodeId}:${task.name}`,
+      nodeName: `${target.context.nodeName}: ${task.name}`,
+    },
+    { branch: target.branch, model: task.model, prompt: task.prompt }
+  );
+
+  let credentials: Credentials | undefined;
+  let sessionId: string | undefined;
+  try {
+    credentials = await getCredentials(target.integrationId);
+    const created = (await (
+      await callVercel(credentials, "/v3/sandboxes", {
+        body: {
+          projectId: credentials.projectId,
+          name: `pull-request-${task.kind}-${crypto.randomUUID().slice(0, 8)}`,
+          // Room for cloning and pushing around the agent's own time limit
+          timeout: (target.timeoutMinutes + 5) * 60_000,
+          persistent: false,
+          networkPolicy: getNetworkPolicy(target, task.kind, credentials),
+        },
+      })
+    ).json()) as { session: { id: string } };
+    sessionId = created.session.id;
+
+    const started = (await (
+      await callVercel(credentials, `/v2/sandboxes/sessions/${sessionId}/cmd`, {
+        body: {
+          command: "bash",
+          args: ["-c", task.kind === "test" ? TEST_SCRIPT : CHANGE_SCRIPT],
+          env: {
+            CALLBACK_URL: getCallbackUrl(callbackToken),
+            CLONE_URL: `https://${target.host}/${target.owner}/${target.repo}.git`,
+            START_BRANCH:
+              task.kind === "build" ? target.baseBranch : target.branch,
+            AGENT_BRANCH: target.branch,
+            BASE_BRANCH: target.baseBranch,
+            AGENT_MODEL: task.model,
+            AGENT_PROMPT: task.prompt,
+            AGENT_TIMEOUT: `${target.timeoutMinutes * 60}`,
+            COMMIT_MESSAGE: task.commitMessage ?? "",
+            REPORT_SCHEMA: JSON.stringify(REPORT_SCHEMA),
+            ANTHROPIC_BASE_URL: "https://ai-gateway.vercel.sh/claude-code",
+            ANTHROPIC_AUTH_TOKEN: "added-by-sandbox-firewall",
+            ANTHROPIC_API_KEY: "",
+            GIT_TERMINAL_PROMPT: "0",
+            GIT_AUTHOR_NAME: "Claude Code",
+            GIT_AUTHOR_EMAIL: "noreply@anthropic.com",
+            GIT_COMMITTER_NAME: "Claude Code",
+            GIT_COMMITTER_EMAIL: "noreply@anthropic.com",
+          },
+        },
+      })
+    ).json()) as { command: { id: string } };
+
+    return { kind: task.kind, sessionId, commandId: started.command.id, log };
+  } catch (error) {
+    // Do not leave a billed sandbox running when the agent never started
+    if (credentials && sessionId) {
+      await stopSandbox(credentials, sessionId);
+    }
+    const message = `Could not start the agent: ${getErrorMessage(error)}`;
+    await completeLog(log, { error: message });
+    throw new FatalError(message);
+  }
+}
+// A retry could start a second agent
+startAgent.maxRetries = 0;
+
+/**
+ * Exit code of the agent's command, "running", or "lost" when the sandbox is
+ * gone. Vercel only records an exit code for a request that waits for it.
+ */
+async function getCommandState(
+  credentials: Credentials,
+  agent: RunningAgent
+): Promise<number | "running" | "lost"> {
+  const sessionPath = `/v2/sandboxes/sessions/${agent.sessionId}`;
+  try {
+    const response = await callVercel(
+      credentials,
+      `${sessionPath}/cmd/${agent.commandId}`,
+      { wait: true, signal: AbortSignal.timeout(20_000) }
+    );
+    const { command } = (await response.json()) as {
+      command: { exitCode: number | null };
+    };
+    if (command.exitCode !== null) {
+      return Number(command.exitCode);
+    }
+  } catch (error) {
+    if (error instanceof HttpError && [401, 403].includes(error.status)) {
+      throw error;
+    }
+    // Still running, or a passing failure. The session tells which.
+  }
+
+  try {
+    const response = await callVercel(credentials, sessionPath);
+    const { session } = (await response.json()) as {
+      session: { status: string };
+    };
+    return ["pending", "running"].includes(session.status) ? "running" : "lost";
+  } catch (error) {
+    return error instanceof HttpError && [404, 410].includes(error.status)
+      ? "lost"
+      : "running";
+  }
+}
+
+async function readOutput(credentials: Credentials, agent: RunningAgent) {
+  const response = await callVercel(
+    credentials,
+    `/v2/sandboxes/sessions/${agent.sessionId}/cmd/${agent.commandId}/logs`
+  );
+  const lines = (await response.text())
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as { stream?: string; data?: unknown });
+  const join = (stream: string) =>
+    lines
+      .filter((line) => line.stream === stream && typeof line.data === "string")
+      .map((line) => line.data)
+      .join("")
+      .trim();
+  return { stdout: join("stdout"), stderr: join("stderr") };
+}
+
+function readOutcome(
+  kind: AgentTask["kind"],
+  exitCode: number,
+  { stdout, stderr }: { stdout: string; stderr: string }
+): AgentOutcome {
+  if (TIMEOUT_EXIT_CODES.includes(exitCode)) {
+    return { success: false, error: "The agent did not finish in time" };
+  }
+
+  const line = stdout
+    .split("\n")
+    .findLast((entry) => entry.includes('"type":"result"'));
+  const answer = line ? (JSON.parse(line) as AgentAnswer) : undefined;
+  const changed = exitCode !== NO_CHANGES_EXIT_CODE;
+  if ((changed && exitCode !== 0) || !answer || answer.is_error) {
+    // An agent's own error is in its answer, one from git is in stderr
+    const reason = answer?.is_error ? answer.result : stderr.slice(-1000);
+    return {
+      success: false,
+      error: reason || `The agent stopped with code ${exitCode}`,
+    };
+  }
+  if (kind !== "test") {
+    return { success: true, changed, summary: answer.result?.trim() ?? "" };
+  }
+
+  const report = answer.structured_output;
+  if (!report?.checks.length) {
+    return { success: false, error: "The testing agent did not test anything" };
+  }
+  // A failed check counts as a problem, also when the agent didn't list one
+  if (report.problems.length === 0) {
+    report.problems = report.checks
+      .filter((check) => !check.passed)
+      .map((check) => ({ title: check.name, details: "", location: "" }));
+  }
+  return { success: true, changed: false, summary: report.summary, report };
+}
+
+/**
+ * Returns what the agent did and stops its sandbox, or null while it is still
+ * working. With `giveUp`, an agent that is still working has failed.
+ */
+export async function collectAgent(
+  target: PullRequestTarget,
+  agent: RunningAgent,
+  giveUp: boolean
+): Promise<AgentOutcome | null> {
+  "use step";
+
+  const credentials = await getCredentials(target.integrationId);
+  const state = await getCommandState(credentials, agent);
+  if (state === "running" && !giveUp) {
+    return null;
+  }
+
+  const outcome: AgentOutcome =
+    typeof state === "number"
+      ? readOutcome(agent.kind, state, await readOutput(credentials, agent))
+      : {
+          success: false,
+          error:
+            state === "lost"
+              ? "The sandbox stopped before the agent was done"
+              : "The agent did not finish in time",
+        };
+
+  await stopSandbox(credentials, agent.sessionId);
+  await completeLog(
+    agent.log,
+    outcome.success
+      ? { output: outcome.report ?? { summary: outcome.summary } }
+      : { error: outcome.error }
+  );
+  return outcome;
+}
+
+/** Stops an agent whose result can no longer be collected */
+export async function abandonAgent(
+  target: PullRequestTarget,
+  agent: RunningAgent,
+  error: string
+): Promise<void> {
+  "use step";
+  await completeLog(agent.log, { error });
+  await stopSandbox(
+    await getCredentials(target.integrationId),
+    agent.sessionId
+  );
+}
+
+async function callGitHost(
+  target: PullRequestTarget,
+  path: string,
+  body: unknown
+): Promise<unknown> {
+  const { gitToken } = await getCredentials(target.integrationId);
+  const repositoryUrl =
+    target.host === "github.com"
+      ? `https://api.github.com/repos/${target.owner}/${target.repo}`
+      : `https://api.bitbucket.org/2.0/repositories/${target.owner}/${target.repo}`;
+  const response = await fetch(`${repositoryUrl}${path}`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${gitToken}`,
+      "User-Agent": "workflow-builder",
+    },
+    body: JSON.stringify(body),
+  });
+  const result = (await response.json().catch(() => ({}))) as {
+    message?: string;
+    errors?: { message?: string }[];
+    error?: { message?: string };
+  };
+  if (response.ok) {
+    return result;
+  }
+
+  const message =
+    result.errors?.[0]?.message ||
+    result.error?.message ||
+    result.message ||
+    `HTTP ${response.status}`;
+  // Only a passing failure is worth a retry
+  if (response.status === 429 || response.status >= 500) {
+    throw new Error(message);
+  }
+  throw new FatalError(message);
+}
+
+export async function openPullRequest(
+  target: PullRequestTarget,
+  title: string,
+  body: string
+): Promise<{ number: number; url: string }> {
+  "use step";
+
+  try {
+    if (target.host === "github.com") {
+      const created = (await callGitHost(target, "/pulls", {
+        title,
+        body,
+        head: target.branch,
+        base: target.baseBranch,
+      })) as { number: number; html_url: string };
+      return { number: created.number, url: created.html_url };
+    }
+    const created = (await callGitHost(target, "/pullrequests", {
+      title,
+      description: body,
+      source: { branch: { name: target.branch } },
+      destination: { branch: { name: target.baseBranch } },
+    })) as { id: number; links: { html: { href: string } } };
+    return { number: created.id, url: created.links.html.href };
+  } catch (error) {
+    const message = `Could not open a pull request for ${target.branch}: ${getErrorMessage(error)}`;
+    throw FatalError.is(error) ? new FatalError(message) : new Error(message);
+  }
+}
+
+export async function commentOnPullRequest(
+  target: PullRequestTarget,
+  pullRequestNumber: number,
+  text: string
+): Promise<void> {
+  "use step";
+
+  try {
+    if (target.host === "github.com") {
+      // On GitHub, comments on a pull request belong to its issue
+      await callGitHost(target, `/issues/${pullRequestNumber}/comments`, {
+        body: text,
+      });
+    } else {
+      await callGitHost(target, `/pullrequests/${pullRequestNumber}/comments`, {
+        content: { raw: text },
+      });
+    }
+  } catch (error) {
+    const message = `Could not comment on the pull request: ${getErrorMessage(error)}`;
+    throw FatalError.is(error) ? new FatalError(message) : new Error(message);
+  }
+}
