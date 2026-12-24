@@ -1,18 +1,26 @@
 import {
-  Geist_Mono as createMono,
-  Geist as createSans,
+  Barlow as createSans,
+  Barlow_Semi_Condensed as createDisplay,
+  JetBrains_Mono as createMono,
 } from "next/font/google";
 
 export const sans = createSans({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-  weight: "variable",
+  variable: "--font-barlow",
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+export const display = createDisplay({
+  variable: "--font-barlow-semi-condensed",
+  subsets: ["latin", "latin-ext"],
+  weight: ["600"],
   display: "swap",
 });
 
 export const mono = createMono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  subsets: ["latin", "latin-ext"],
   weight: "variable",
   display: "swap",
 });

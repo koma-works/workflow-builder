@@ -35,6 +35,7 @@ import {
 import { api } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
 import { integrationsAtom } from "@/lib/integrations-store";
+import type { SingleNodeRunRequest } from "@/lib/single-node-run";
 import type { IntegrationType } from "@/lib/types/integration";
 import {
   addNodeAtom,
@@ -59,6 +60,7 @@ import {
   selectedEdgeAtom,
   selectedExecutionIdAtom,
   selectedNodeAtom,
+  singleNodeRunRequestAtom,
   triggerExecuteAtom,
   undoAtom,
   updateNodeDataAtom,
@@ -388,6 +390,8 @@ type ExecuteTestWorkflowParams = {
   pollingIntervalRef: React.MutableRefObject<NodeJS.Timeout | null>;
   setIsExecuting: (value: boolean) => void;
   setSelectedExecutionId: (value: string | null) => void;
+  /** Runs only this step instead of the whole workflow */
+  singleNode?: SingleNodeRunRequest;
 };
 
 async function executeTestWorkflow({
@@ -397,32 +401,22 @@ async function executeTestWorkflow({
   pollingIntervalRef,
   setIsExecuting,
   setSelectedExecutionId,
+  singleNode,
 }: ExecuteTestWorkflowParams) {
   // Set all nodes to idle first
   updateNodesStatus(nodes, updateNodeData, "idle");
 
-  // Immediately set trigger nodes to running for instant visual feedback
-  for (const node of nodes) {
-    if (node.data.type === "trigger") {
-      updateNodeData({ id: node.id, data: { status: "running" } });
-    }
-  }
+  // Immediately set the first nodes to running for instant visual feedback
+  const startNodes = nodes.filter((node) =>
+    singleNode ? node.id === singleNode.nodeId : node.data.type === "trigger"
+  );
+  updateNodesStatus(startNodes, updateNodeData, "running");
 
   try {
     // Start the execution via API
-    const response = await fetch(`/api/workflow/${workflowId}/execute`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ input: {} }),
-    });
-
-    if (!response.ok) {
-      throw new Error("Failed to execute workflow");
-    }
-
-    const result = await response.json();
+    const result = singleNode
+      ? await api.workflow.executeNode(workflowId, singleNode)
+      : await api.workflow.execute(workflowId);
 
     // Select the new execution
     setSelectedExecutionId(result.executionId);
@@ -471,7 +465,7 @@ async function executeTestWorkflow({
     toast.error(
       error instanceof Error ? error.message : "Failed to execute workflow"
     );
-    updateNodesStatus(nodes, updateNodeData, "error");
+    updateNodesStatus(singleNode ? startNodes : nodes, updateNodeData, "error");
     setIsExecuting(false);
   }
 }
@@ -488,6 +482,7 @@ type WorkflowHandlerParams = {
   isExecuting: boolean;
   setIsExecuting: (value: boolean) => void;
   setIsSaving: (value: boolean) => void;
+  hasUnsavedChanges: boolean;
   setHasUnsavedChanges: (value: boolean) => void;
   setActiveTab: (value: string) => void;
   setNodes: (nodes: WorkflowNode[]) => void;
@@ -505,6 +500,7 @@ function useWorkflowHandlers({
   isExecuting,
   setIsExecuting,
   setIsSaving,
+  hasUnsavedChanges,
   setHasUnsavedChanges,
   setActiveTab,
   setNodes,
@@ -526,24 +522,26 @@ function useWorkflowHandlers({
     []
   );
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     if (!currentWorkflowId) {
-      return;
+      return false;
     }
 
     setIsSaving(true);
     try {
       await api.workflow.update(currentWorkflowId, { nodes, edges });
       setHasUnsavedChanges(false);
+      return true;
     } catch (error) {
       console.error("Failed to save workflow:", error);
       toast.error("Failed to save workflow. Please try again.");
+      return false;
     } finally {
       setIsSaving(false);
     }
   };
 
-  const executeWorkflow = async () => {
+  const executeWorkflow = async (singleNode?: SingleNodeRunRequest) => {
     if (!currentWorkflowId) {
       toast.error("Please save the workflow before executing");
       return;
@@ -565,6 +563,7 @@ function useWorkflowHandlers({
       pollingIntervalRef,
       setIsExecuting,
       setSelectedExecutionId,
+      singleNode,
     });
     // Don't set executing to false here - let polling handle it
   };
@@ -609,7 +608,7 @@ function useWorkflowHandlers({
           missingIntegrations,
         },
         onGoToStep: handleGoToStep,
-        onRunAnyway: executeWorkflow,
+        onRunAnyway: () => executeWorkflow(),
       });
       return;
     }
@@ -617,9 +616,23 @@ function useWorkflowHandlers({
     await executeWorkflow();
   };
 
+  const handleExecuteNode = async (request: SingleNodeRunRequest) => {
+    if (isExecuting) {
+      return;
+    }
+
+    // The server runs the saved step, so it must match what the dialog showed
+    if (hasUnsavedChanges && !(await handleSave())) {
+      return;
+    }
+
+    await executeWorkflow(request);
+  };
+
   return {
     handleSave,
     handleExecute,
+    handleExecuteNode,
   };
 }
 
@@ -656,6 +669,9 @@ function useWorkflowState() {
   const setSelectedExecutionId = useSetAtom(selectedExecutionIdAtom);
   const userIntegrations = useAtomValue(integrationsAtom);
   const [triggerExecute, setTriggerExecute] = useAtom(triggerExecuteAtom);
+  const [singleNodeRunRequest, setSingleNodeRunRequest] = useAtom(
+    singleNodeRunRequestAtom
+  );
 
   const [isDownloading, setIsDownloading] = useState(false);
   const [isDuplicating, setIsDuplicating] = useState(false);
@@ -720,6 +736,8 @@ function useWorkflowState() {
     userIntegrations,
     triggerExecute,
     setTriggerExecute,
+    singleNodeRunRequest,
+    setSingleNodeRunRequest,
   };
 }
 
@@ -735,6 +753,7 @@ function useWorkflowActions(state: ReturnType<typeof useWorkflowState>) {
     isExecuting,
     setIsExecuting,
     setIsSaving,
+    hasUnsavedChanges,
     setHasUnsavedChanges,
     clearWorkflow,
     setWorkflowVisibility,
@@ -749,11 +768,13 @@ function useWorkflowActions(state: ReturnType<typeof useWorkflowState>) {
     userIntegrations,
     triggerExecute,
     setTriggerExecute,
+    singleNodeRunRequest,
+    setSingleNodeRunRequest,
     router,
     session,
   } = state;
 
-  const { handleSave, handleExecute } = useWorkflowHandlers({
+  const { handleSave, handleExecute, handleExecuteNode } = useWorkflowHandlers({
     currentWorkflowId,
     nodes,
     edges,
@@ -761,6 +782,7 @@ function useWorkflowActions(state: ReturnType<typeof useWorkflowState>) {
     isExecuting,
     setIsExecuting,
     setIsSaving,
+    hasUnsavedChanges,
     setHasUnsavedChanges,
     setActiveTab,
     setNodes,
@@ -777,6 +799,14 @@ function useWorkflowActions(state: ReturnType<typeof useWorkflowState>) {
       handleExecute();
     }
   }, [triggerExecute, setTriggerExecute, handleExecute]);
+
+  // Listen for a single-step run confirmed in its dialog
+  useEffect(() => {
+    if (singleNodeRunRequest) {
+      setSingleNodeRunRequest(null);
+      handleExecuteNode(singleNodeRunRequest);
+    }
+  }, [singleNodeRunRequest, setSingleNodeRunRequest, handleExecuteNode]);
 
   const handleClearWorkflow = () => {
     openOverlay(ConfirmOverlay, {
@@ -1194,7 +1224,7 @@ function SaveButton({
   handleSave,
 }: {
   state: ReturnType<typeof useWorkflowState>;
-  handleSave: () => Promise<void>;
+  handleSave: () => Promise<boolean>;
 }) {
   return (
     <Button

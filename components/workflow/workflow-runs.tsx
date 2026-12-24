@@ -20,6 +20,7 @@ import {
   OUTPUT_DISPLAY_CONFIGS,
   type OutputDisplayConfig,
 } from "@/lib/output-display-configs";
+import { getSingleNodeRunName } from "@/lib/single-node-run";
 import { cn } from "@/lib/utils";
 import { getRelativeTime } from "@/lib/utils/time";
 import {
@@ -49,6 +50,7 @@ type WorkflowExecution = {
   id: string;
   workflowId: string;
   status: "pending" | "running" | "success" | "error" | "cancelled";
+  input?: unknown;
   startedAt: Date;
   completedAt: Date | null;
   duration: string | null;
@@ -805,6 +807,7 @@ export function WorkflowRuns({
       {executions.map((execution, index) => {
         const isExpanded = expandedRuns.has(execution.id);
         const isSelected = selectedExecutionId === execution.id;
+        const singleNodeName = getSingleNodeRunName(execution.input);
         const executionLogs = (logs[execution.id] || []).sort((a, b) => {
           // Sort by startedAt to ensure first to last order
           return (
@@ -846,6 +849,11 @@ export function WorkflowRuns({
                   <span className="font-semibold text-sm">
                     Run #{executions.length - index}
                   </span>
+                  {singleNodeName && (
+                    <span className="min-w-0 truncate rounded-full border px-2 py-0.5 text-muted-foreground text-xs">
+                      Only {singleNodeName}
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 font-mono text-muted-foreground text-xs">
                   <span>{getRelativeTime(execution.startedAt)}</span>

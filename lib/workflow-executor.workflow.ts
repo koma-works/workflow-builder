@@ -50,7 +50,29 @@ export type WorkflowExecutionInput = {
   triggerInput?: Record<string, unknown>;
   executionId?: string;
   workflowId?: string; // Used by steps to fetch credentials
+  /**
+   * Set when one step runs on its own. `nodes` then holds only that step and
+   * `edges` is empty, so nothing can run after it.
+   */
+  singleNode?: { referenceValues: ReferenceValues };
 };
+
+/**
+ * Entered values for references to steps that didn't run, keyed by the full
+ * {{@nodeId:Label.field}} text
+ */
+type ReferenceValues = Record<string, string>;
+
+/**
+ * Conditions compare typed values, so read numbers, booleans and JSON as such
+ */
+function parseEnteredValue(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
 
 /**
  * Helper to replace template variables in conditions
@@ -135,7 +157,8 @@ type ConditionEvalResult = {
  */
 function evaluateConditionExpression(
   conditionExpression: unknown,
-  outputs: NodeOutputs
+  outputs: NodeOutputs,
+  referenceValues?: ReferenceValues
 ): ConditionEvalResult {
   console.log("[Condition] Original expression:", conditionExpression);
 
@@ -162,6 +185,16 @@ function evaluateConditionExpression(
       transformedExpression = transformedExpression.replace(
         templatePattern,
         (match, nodeId, rest) => {
+          if (referenceValues) {
+            const enteredName = `__v${varCounter.value}`;
+            varCounter.value += 1;
+            evalContext[enteredName] = parseEnteredValue(
+              referenceValues[match] ?? ""
+            );
+            resolvedValues[rest] = evalContext[enteredName];
+            return enteredName;
+          }
+
           const varName = replaceTemplateVariable(
             match,
             nodeId,
@@ -219,8 +252,9 @@ async function executeActionStep(input: {
   config: Record<string, unknown>;
   outputs: NodeOutputs;
   context: StepContext;
+  referenceValues?: ReferenceValues;
 }) {
-  const { actionType, config, outputs, context } = input;
+  const { actionType, config, outputs, context, referenceValues } = input;
 
   // Build step input WITHOUT credentials, but WITH integrationId reference and logging context
   const stepInput: Record<string, unknown> = {
@@ -234,7 +268,7 @@ async function executeActionStep(input: {
     const module = await systemAction.importer();
     const originalExpression = stepInput.condition;
     const { result: evaluatedCondition, resolvedValues } =
-      evaluateConditionExpression(originalExpression, outputs);
+      evaluateConditionExpression(originalExpression, outputs, referenceValues);
     console.log("[Condition] Final result:", evaluatedCondition);
 
     return await module[systemAction.stepFunction]({
@@ -283,7 +317,8 @@ async function executeActionStep(input: {
  */
 function processTemplates(
   config: Record<string, unknown>,
-  outputs: NodeOutputs
+  outputs: NodeOutputs,
+  referenceValues?: ReferenceValues
 ): Record<string, unknown> {
   const processed: Record<string, unknown> = {};
 
@@ -296,6 +331,10 @@ function processTemplates(
         templatePattern,
         // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Template processing requires nested logic
         (match, nodeId, rest) => {
+          if (referenceValues) {
+            return referenceValues[match] ?? "";
+          }
+
           const sanitizedNodeId = nodeId.replace(/[^a-zA-Z0-9]/g, "_");
           const output = outputs[sanitizedNodeId];
           if (!output) {
@@ -378,7 +417,14 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
 
   console.log("[Workflow Executor] Starting workflow execution");
 
-  const { nodes, edges, triggerInput = {}, executionId, workflowId } = input;
+  const {
+    nodes,
+    edges,
+    triggerInput = {},
+    executionId,
+    workflowId,
+    singleNode,
+  } = input;
 
   console.log("[Workflow Executor] Input:", {
     nodeCount: nodes.length,
@@ -404,6 +450,7 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
   const triggerNodes = nodes.filter(
     (node) => node.data.type === "trigger" && !nodesWithIncoming.has(node.id)
   );
+  const startNodes = singleNode ? nodes : triggerNodes;
 
   console.log(
     "[Workflow Executor] Found",
@@ -450,8 +497,8 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
       return;
     }
 
-    // Skip disabled nodes
-    if (node.data.enabled === false) {
+    // Skip disabled nodes, unless the user chose to run this one on its own
+    if (node.data.enabled === false && !singleNode) {
       console.log("[Workflow Executor] Skipping disabled node:", nodeId);
 
       // Store null output for disabled nodes so downstream templates don't fail
@@ -482,7 +529,9 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
         };
 
         // Handle webhook mock request for test runs
+        // (a single-step run always sends the payload from its dialog)
         if (
+          !singleNode &&
           triggerType === "Webhook" &&
           config.webhookMockRequest &&
           (!triggerInput || Object.keys(triggerInput).length === 0)
@@ -546,7 +595,8 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
 
         const processedConfig = processTemplates(
           configWithoutCondition,
-          outputs
+          outputs,
+          singleNode?.referenceValues
         );
 
         // Add back the original condition (unprocessed)
@@ -571,6 +621,7 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
           config: processedConfig,
           outputs,
           context: stepContext,
+          referenceValues: singleNode?.referenceValues,
         });
 
         console.log("[Workflow Executor] Step result received:", {
@@ -688,12 +739,12 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
     }
   }
 
-  // Execute from each trigger node in parallel
+  // Execute from each start node in parallel
   try {
-    console.log("[Workflow Executor] Starting execution from trigger nodes");
+    console.log("[Workflow Executor] Starting execution from start nodes");
     const workflowStartTime = Date.now();
 
-    await Promise.all(triggerNodes.map((trigger) => executeNode(trigger.id)));
+    await Promise.all(startNodes.map((node) => executeNode(node.id)));
 
     const finalSuccess = Object.values(results).every((r) => r.success);
     const duration = Date.now() - workflowStartTime;

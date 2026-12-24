@@ -13,7 +13,7 @@ import { OverlayProvider } from "@/components/overlays/overlay-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { PersistentCanvas } from "@/components/workflow/persistent-canvas";
-import { mono, sans } from "@/lib/fonts";
+import { display, mono, sans } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -46,7 +46,7 @@ function LayoutContent({ children }: { children: ReactNode }) {
 
 const RootLayout = ({ children }: RootLayoutProps) => (
   <html lang="en" suppressHydrationWarning>
-    <body suppressHydrationWarning className={cn(sans.variable, mono.variable, "antialiased")}>
+    <body suppressHydrationWarning className={cn(sans.variable, display.variable, mono.variable, "antialiased")}>
       <ThemeProvider
         attribute="class"
         defaultTheme="system"

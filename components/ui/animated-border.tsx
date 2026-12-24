@@ -47,9 +47,9 @@ export const AnimatedBorder = ({ className }: AnimatedBorderProps) => {
         >
           <defs>
             <linearGradient id="gradient-glow" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#60a5fa" />
-              <stop offset="50%" stopColor="#3b82f6" />
-              <stop offset="100%" stopColor="#60a5fa" />
+              <stop offset="0%" style={{ stopColor: "var(--link)" }} />
+              <stop offset="50%" style={{ stopColor: "var(--primary)" }} />
+              <stop offset="100%" style={{ stopColor: "var(--link)" }} />
             </linearGradient>
           </defs>
           <rect
@@ -57,12 +57,12 @@ export const AnimatedBorder = ({ className }: AnimatedBorderProps) => {
             y="1"
             width="calc(100% - 2px)"
             height="calc(100% - 2px)"
-            rx="6"
+            rx="2"
             fill="none"
             stroke="url(#gradient-glow)"
             strokeWidth="2"
             style={{
-              filter: "drop-shadow(0 0 4px #3b82f6)",
+              filter: "drop-shadow(0 0 4px var(--primary))",
             }}
           />
         </svg>

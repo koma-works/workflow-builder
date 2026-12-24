@@ -3,113 +3,174 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * KOMA theme, generated from the KOMA Design System (tokens.json).
+ * The design system is dark only, so .dark holds its values as they are.
+ * The light values in :root are derived from the same ink, surface and blue hues.
+ */
+
+@theme {
+  /* Sharp corners: 2px on nearly everything, 4px on dialogs, 6px at most */
+  --radius: 2px;
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+
+  --ease-koma: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --default-transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-link: var(--link);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Fixed Tailwind colors used in components, pointed at the KOMA signals */
+  --color-blue-400: var(--link);
+  --color-blue-500: var(--primary);
+  --color-blue-600: var(--primary);
+  --color-red-400: var(--destructive);
+  --color-red-500: var(--destructive);
+  --color-red-600: var(--destructive);
+  --color-red-700: var(--destructive);
+  --color-orange-400: var(--warning);
+  --color-orange-500: var(--warning);
+  --color-orange-600: var(--warning);
+  --color-yellow-400: var(--warning);
+  --color-yellow-500: var(--warning);
+  --color-yellow-600: var(--warning);
+
+  /* Font files are loaded in lib/fonts.ts */
+  --font-sans: var(--font-barlow), system-ui, sans-serif;
+  --font-display: var(--font-barlow-semi-condensed), "Arial Narrow", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  /* Flat UI: only overlays cast a shadow */
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: var(--shadow-overlay);
+  --shadow-lg: var(--shadow-overlay);
+  --shadow-xl: var(--shadow-dialog);
+  --shadow-2xl: var(--shadow-dialog);
 }
 
+/* Light mode: derived, the design system has no light values */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --radius: 2px;
+  --background: #f5f4f1;
+  --foreground: #101211;
+  --card: #fbfaf8;
+  --card-foreground: #101211;
+  --popover: #ffffff;
+  --popover-foreground: #101211;
+  --primary: #2b53c8; /* brand-deep */
+  --primary-foreground: #ffffff;
+  --secondary: #eae9e5;
+  --secondary-foreground: #101211;
+  --muted: #eae9e5;
+  --muted-foreground: #565a55;
+  --accent: #e3e8f8;
+  --accent-foreground: #101211;
+  --destructive: #b23a26;
+  --destructive-foreground: #ffffff;
+  --warning: #855a08;
+  --link: #2b53c8;
+  --border: rgb(16 18 17 / 0.12);
+  --input: rgb(16 18 17 / 0.22);
+  --ring: #2b53c8;
+  --chart-1: #2b53c8;
+  --chart-2: #6c8ff5;
+  --chart-3: #855a08;
+  --chart-4: #b23a26;
+  --chart-5: #565a55;
+  --sidebar: #eeede9;
+  --sidebar-foreground: #101211;
+  --sidebar-primary: #2b53c8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3e8f8;
+  --sidebar-accent-foreground: #101211;
+  --sidebar-border: rgb(16 18 17 / 0.12);
+  --sidebar-ring: #2b53c8;
+  --wire: #6c8ff5;
+  --selection: rgb(108 143 245 / 0.35);
+  --shadow-overlay: 0 12px 40px rgb(16 18 17 / 0.14);
+  --shadow-dialog: 0 30px 80px rgb(16 18 17 / 0.2);
 }
 
+/* Dark mode: KOMA token names in the comments */
 .dark {
-  --background: oklch(0 0 0);
-  --foreground: oklch(0.98 0 0);
-  --card: oklch(0.04 0 0);
-  --card-foreground: oklch(0.98 0 0);
-  --popover: oklch(0.04 0 0);
-  --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.98 0 0);
-  --primary-foreground: oklch(0.09 0 0);
-  --secondary: oklch(0.1 0 0);
-  --secondary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.15 0 0);
-  --muted-foreground: oklch(0.65 0 0);
-  --accent: oklch(0.15 0 0);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.65 0.25 29);
-  --border: oklch(0.27 0 0);
-  --input: oklch(0.27 0 0);
-  --ring: oklch(0.8 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0 0 0);
-  --sidebar-foreground: oklch(0.65 0 0);
-  --sidebar-primary: oklch(0.98 0 0);
-  --sidebar-primary-foreground: oklch(0 0 0);
-  --sidebar-accent: oklch(0.1 0 0);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.18 0 0);
-  --sidebar-ring: oklch(0.8 0 0);
+  --background: #101211; /* bg */
+  --foreground: #f5f4f1; /* ink */
+  --card: #161918; /* bg-soft */
+  --card-foreground: #f5f4f1;
+  --popover: #1c201f; /* bg-raise */
+  --popover-foreground: #f5f4f1;
+  --primary: #6c8ff5; /* brand */
+  --primary-foreground: #0b0d0c; /* on-brand */
+  --secondary: #1c201f; /* bg-raise */
+  --secondary-foreground: #f5f4f1;
+  --muted: #1c201f; /* bg-raise */
+  --muted-foreground: #a8aba5; /* ink-dim */
+  --accent: #242b34; /* brand-soft over bg-raise, so hover shows inside menus */
+  --accent-foreground: #f5f4f1;
+  --destructive: #ef8a78; /* danger */
+  --destructive-foreground: #0b0d0c;
+  --warning: #e0b45a; /* warning */
+  --link: #8aa6f8; /* brand-hover */
+  --border: rgb(245 244 241 / 0.1); /* line */
+  --input: rgb(245 244 241 / 0.18); /* line-strong */
+  --ring: #6c8ff5; /* brand */
+  --chart-1: #6c8ff5; /* brand */
+  --chart-2: #8aa6f8; /* brand-hover */
+  --chart-3: #e0b45a; /* warning */
+  --chart-4: #ef8a78; /* danger */
+  --chart-5: #a8aba5; /* ink-dim */
+  --sidebar: #0b0d0c; /* bg-deep, the canvas ground in this app */
+  --sidebar-foreground: #f5f4f1;
+  --sidebar-primary: #6c8ff5;
+  --sidebar-primary-foreground: #0b0d0c;
+  --sidebar-accent: #242b34;
+  --sidebar-accent-foreground: #f5f4f1;
+  --sidebar-border: rgb(245 244 241 / 0.06); /* line-soft */
+  --sidebar-ring: #6c8ff5;
+  --wire: #2b53c8; /* brand-deep */
+  --selection: rgb(108 143 245 / 0.35); /* brand-selection */
+  --shadow-overlay: 0 12px 40px rgb(0 0 0 / 0.5); /* shadow-toast */
+  --shadow-dialog: 0 30px 80px rgb(0 0 0 / 0.55); /* shadow-dialog */
 }
 
 @layer base {
@@ -117,12 +178,41 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-foreground;
+  }
+  ::selection {
+    background: var(--selection);
   }
   html,
   body {
     @apply overflow-hidden;
   }
+}
+
+/* KOMA text styles: mono uppercase labels and condensed uppercase headings */
+@utility eyebrow {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+@utility display {
+  font-family: var(--font-barlow-semi-condensed), "Arial Narrow", sans-serif;
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+/* Workflow wires: --border is too faint for a line that carries meaning */
+.react-flow__edge .react-flow__edge-path {
+  stroke: var(--wire) !important;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--ring) !important;
 }
 
 /* This layer is by next-forge */

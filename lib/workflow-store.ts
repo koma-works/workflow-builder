@@ -2,6 +2,7 @@ import type { Edge, EdgeChange, Node, NodeChange } from "@xyflow/react";
 import { applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
 import { atom } from "jotai";
 import { api } from "./api-client";
+import type { SingleNodeRunRequest } from "./single-node-run";
 
 export type WorkflowNodeType = "trigger" | "action" | "add";
 
@@ -61,6 +62,9 @@ export const newlyCreatedNodeIdAtom = atom<string | null>(null);
 // Trigger execute atom - set to true to trigger workflow execution
 // This allows keyboard shortcuts to trigger the same execute flow as the button
 export const triggerExecuteAtom = atom(false);
+
+// Set by the "Run Only This Step" dialog. The toolbar picks it up and runs the step
+export const singleNodeRunRequestAtom = atom<SingleNodeRunRequest | null>(null);
 
 // Execution log entry type for storing run outputs per node
 export type ExecutionLogEntry = {

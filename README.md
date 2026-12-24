@@ -59,6 +59,8 @@ A workflow is a trigger followed by steps. When a step succeeds, every step conn
 
 **Using data from earlier steps.** Type `@` in a field and pick a value from the menu. It is stored as `{{@nodeId:Label.field}}`. Typing `{{Label.field}}` by hand does not work, even though some placeholders show that form.
 
+**Running one step.** Right-click a step and choose **Run Only This Step**. A dialog asks for the values the step takes from earlier steps and for required settings that are empty. The step runs for real, but nothing connected after it starts. The **Runs** tab labels these runs with the step's name.
+
 **Building with AI.** The prompt box on the canvas creates or edits a workflow from a description. It needs `AI_GATEWAY_API_KEY` on the server.
 
 ## Groups and access

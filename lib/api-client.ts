@@ -9,6 +9,7 @@ import type {
   GroupSummary,
   InviteInfo,
 } from "./groups-shared";
+import type { SingleNodeRunRequest } from "./single-node-run";
 import type { IntegrationConfig, IntegrationType } from "./types/integration";
 import type { WorkflowEdge, WorkflowNode } from "./workflow-store";
 
@@ -507,6 +508,16 @@ export const workflowApi = {
       method: "POST",
       body: JSON.stringify({ input }),
     }),
+
+  // Execute one step of the saved workflow, without the steps after it
+  executeNode: (id: string, request: SingleNodeRunRequest) =>
+    apiCall<{ executionId: string; status: string }>(
+      `/api/workflow/${id}/execute`,
+      {
+        method: "POST",
+        body: JSON.stringify(request),
+      }
+    ),
 
   // Trigger workflow via webhook
   triggerWebhook: (id: string, input: Record<string, unknown> = {}) =>

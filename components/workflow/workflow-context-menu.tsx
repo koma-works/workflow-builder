@@ -2,16 +2,20 @@
 
 import type { Edge, Node, XYPosition } from "@xyflow/react";
 import { useAtomValue, useSetAtom } from "jotai";
-import { Link2Off, Plus, Trash2 } from "lucide-react";
+import { Link2Off, Play, Plus, Trash2 } from "lucide-react";
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useRef } from "react";
 import { ConfirmOverlay } from "@/components/overlays/confirm-overlay";
 import { useOverlay } from "@/components/overlays/overlay-provider";
+import { RunNodeOverlay } from "@/components/overlays/run-node-overlay";
 import { cn } from "@/lib/utils";
 import {
   addNodeAtom,
+  currentWorkflowIdAtom,
   deleteEdgeAtom,
   deleteNodeAtom,
+  isExecutingAtom,
+  isWorkflowOwnerAtom,
   nodesAtom,
   propertiesPanelActiveTabAtom,
   selectedNodeAtom,
@@ -43,8 +47,20 @@ export function WorkflowContextMenu({
   const addNode = useSetAtom(addNodeAtom);
   const setSelectedNode = useSetAtom(selectedNodeAtom);
   const setActiveTab = useSetAtom(propertiesPanelActiveTabAtom);
+  const currentWorkflowId = useAtomValue(currentWorkflowIdAtom);
+  const isExecuting = useAtomValue(isExecutingAtom);
+  const canEdit = useAtomValue(isWorkflowOwnerAtom);
   const { open: openOverlay } = useOverlay();
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const menuNode = nodes.find((n) => n.id === menuState?.nodeId);
+
+  const handleRunNode = useCallback(() => {
+    if (menuNode) {
+      onClose();
+      openOverlay(RunNodeOverlay, { node: menuNode, nodes });
+    }
+  }, [menuNode, nodes, onClose, openOverlay]);
 
   const handleDeleteNode = useCallback(() => {
     if (menuState?.nodeId) {
@@ -145,18 +161,14 @@ export function WorkflowContextMenu({
   }
 
   // Check if the node is a trigger (can't be deleted)
-  const isTriggerNode = Boolean(
-    menuState.nodeId &&
-      nodes.find((n) => n.id === menuState.nodeId)?.data.type === "trigger"
-  );
+  const isTriggerNode = menuNode?.data.type === "trigger";
 
-  const getNodeLabel = () => {
-    if (!menuState.nodeId) {
-      return "Step";
-    }
-    const node = nodes.find((n) => n.id === menuState.nodeId);
-    return node?.data.label || "Step";
-  };
+  // An action needs an action type, and two runs can't overlap
+  const canRunNode =
+    canEdit &&
+    Boolean(currentWorkflowId) &&
+    !isExecuting &&
+    (isTriggerNode || Boolean(menuNode?.data.config?.actionType));
 
   return (
     <div
@@ -167,11 +179,20 @@ export function WorkflowContextMenu({
         top: menuState.position.y,
       }}
     >
+      {menuState.type === "node" && menuNode?.data.type !== "add" && (
+        <MenuItem
+          disabled={!canRunNode}
+          icon={<Play className="size-4" />}
+          label="Run Only This Step"
+          onClick={handleRunNode}
+        />
+      )}
+
       {menuState.type === "node" && (
         <MenuItem
           disabled={isTriggerNode}
           icon={<Trash2 className="size-4" />}
-          label={`Delete ${getNodeLabel()}`}
+          label={`Delete ${menuNode?.data.label || "Step"}`}
           onClick={handleDeleteNode}
           variant="destructive"
         />
