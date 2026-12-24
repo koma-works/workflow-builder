@@ -29,6 +29,7 @@ type AuthDialogProps = {
    */
   allowSignUp?: boolean;
   defaultMode?: "signin" | "signup";
+  defaultOpen?: boolean;
 };
 
 const VercelIcon = ({ className = "mr-2 h-3 w-3" }: { className?: string }) => (
@@ -633,8 +634,9 @@ export const AuthDialog = ({
   children,
   allowSignUp = false,
   defaultMode = "signin",
+  defaultOpen = false,
 }: AuthDialogProps) => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [mode, setMode] = useState<"signin" | "signup">(
     allowSignUp ? defaultMode : "signin"
   );
@@ -661,6 +663,10 @@ export const AuthDialog = ({
   const [loadingProvider, setLoadingProvider] = useState<
     "github" | "google" | "vercel" | null
   >(null);
+
+  useEffect(() => {
+    setOpen(defaultOpen);
+  }, [defaultOpen]);
 
   const enabledProviders = getEnabledAuthProviders();
   const singleProvider = getSingleProvider();

@@ -10,12 +10,18 @@ export const AuthContext = createContext<
   groups?: SessionGroup[] | null, 
   user?: User | null,
   activeGroup?: SessionGroup | null,
- }>({ session: null, groups: null, user: null });
+  isSessionPending?: boolean,
+ }>({ session: null, groups: null, user: null, isSessionPending: false });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { data: session } = useSession();
+  const { data: session, isPending: isSessionPending } = useSession();
 
-  return <AuthContext.Provider value={{ session: session?.session, groups: session?.groups, user: session?.user ?? null, activeGroup: session?.groups?.find((group) => group.id === session?.activeGroupId) ?? null }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session: session?.session, groups: session?.groups, user: session?.user ?? null, activeGroup: session?.groups?.find((group) => group.id === session?.activeGroupId) ?? null, isSessionPending }}>{children}</AuthContext.Provider>;
+}
+
+export function useIsSessionPending() {
+  const { isSessionPending } = useContext(AuthContext);
+  return isSessionPending;
 }
 
 export function useIsAuthenticated() {
