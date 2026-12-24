@@ -8,7 +8,7 @@ import {
   getWorkflowGroupIds,
 } from "@/lib/db/groups";
 import { validateWorkflowIntegrations } from "@/lib/db/integrations";
-import { workflows } from "@/lib/db/schema";
+import { groupMembers, workflowGroups, workflows } from "@/lib/db/schema";
 
 // Helper to strip sensitive data from nodes for public viewing
 function sanitizeNodesForPublicView(
@@ -228,19 +228,36 @@ export async function DELETE(
 ) {
   try {
     const { workflowId } = await context.params;
-    const session = await auth.api.getSession({
+ const session = await auth.api.getSession({
       headers: request.headers,
     });
-
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const groups = await db.query.groupMembers.findFirst({
+      where: and(
+        eq(groupMembers.groupId, session.activeGroupId as string),
+        eq(groupMembers.userId, session.user.id),
+        eq(groupMembers.role, "owner")
+      ),
+    });
+   
+    if (!groups) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const workflowGroup = await db.query.workflowGroups.findFirst({
+      where: and(eq(workflowGroups.workflowId, workflowId),
+        eq(workflowGroups.groupId, groups.groupId)
+      ),
+    });
+    if (!workflowGroup) {
+      return NextResponse.json({ error: "Workflow not found" }, { status: 404 });
     }
 
     // Verify ownership (only the owner can delete)
     const existingWorkflow = await db.query.workflows.findFirst({
       where: and(
-        eq(workflows.id, workflowId),
-        eq(workflows.userId, session.user.id)
+        eq(workflows.id, workflowId)
       ),
     });
 

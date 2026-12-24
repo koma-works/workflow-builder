@@ -147,7 +147,7 @@ function JsonWithLinks({ data }: { data: unknown }) {
 
   return (
     <>
-      {parts.map((part) => {
+      {parts.map((part, i) => {
         // Check if this part is a quoted URL string
         if (part.startsWith('"') && part.endsWith('"')) {
           const innerValue = part.slice(1, -1);
@@ -156,7 +156,7 @@ function JsonWithLinks({ data }: { data: unknown }) {
               <a
                 className="text-blue-500 underline hover:text-blue-400"
                 href={innerValue}
-                key={innerValue}
+                key={i}
                 rel="noopener noreferrer"
                 target="_blank"
               >

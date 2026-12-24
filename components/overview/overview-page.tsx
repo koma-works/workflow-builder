@@ -14,6 +14,7 @@ import type { Overview } from "@/lib/overview-shared";
 import { resetEditorAtom } from "@/lib/workflow-store";
 import { GroupList } from "./group-list";
 import { NewWorkflowButton, WorkflowList } from "./workflow-list";
+import { Info } from "lucide-react";
 
 function getRunningSummary({ workflows }: Overview): string {
   const running = workflows.filter((w) => w.activeRunCount > 0).length;
@@ -80,7 +81,8 @@ function SignedIn() {
               : getRunningSummary(overview)}
           </p>
         </div>
-        <NewWorkflowButton />
+        {session?.groups.find((group) => group.id === activeGroupId)?.role === "owner" ? <NewWorkflowButton /> : <span className="flex flex-row gap-2 items-center text-xs bg-primary px-2 py-1 rounded-2xl"><Info className="size-3" /> Read only</span>}
+
       </div>
 
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">

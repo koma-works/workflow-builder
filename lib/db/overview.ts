@@ -67,6 +67,7 @@ async function getOverviewWorkflows(
   const rows = await db
     .select({
       id: workflows.id,
+      userId: workflows.userId,
       name: workflows.name,
       description: workflows.description,
       updatedAt: workflows.updatedAt,
@@ -124,6 +125,7 @@ async function getOverviewWorkflows(
         name: row.name,
         description: row.description,
         updatedAt: row.updatedAt.toISOString(),
+        isOwner: row.userId === userId,
         isShared: sharedIds.has(row.id),
         activeRunCount: activeByWorkflow.get(row.id) ?? 0,
         run: run

@@ -1,9 +1,13 @@
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { OverviewWorkflow } from "@/lib/overview-shared";
 import { getRelativeTime } from "@/lib/utils/time";
 import { RunStatus } from "./run-status";
+import { useRouter } from "next/navigation";
+import { isWorkflowOwnerAtom } from "@/lib/workflow-store";
+import { useAtomValue } from "jotai/react";
+import { useSession } from "@/lib/auth-client";
 
 export function NewWorkflowButton() {
   return (
@@ -19,20 +23,38 @@ export function NewWorkflowButton() {
 function WorkflowRow({
   workflow,
   showPrivate,
+  onDelete,
 }: {
   workflow: OverviewWorkflow;
   showPrivate: boolean;
+  onDelete: (id: string) => Promise<void>;
 }) {
+
+  const router = useRouter();
+  const isOwner = workflow.isOwner; 
+
+  const handleDelete = async (e: React.MouseEvent<HTMLButtonElement>): Promise<void> => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    await onDelete(workflow.id);
+  };
+
   return (
-    <li className="relative grid gap-x-6 gap-y-2 px-4 py-3 transition-colors focus-within:bg-accent hover:bg-accent sm:grid-cols-[minmax(0,1fr)_11rem_7rem] sm:items-center">
+    <li className="relative grid gap-x-6 gap-y-2 px-4 py-3 transition-colors focus-within:bg-accent hover:bg-accent sm:grid-cols-[minmax(0,1fr)_11rem_7rem_40px] sm:items-center">
       <div>
-        <div className="flex items-center gap-2">
-          <Link
-            className="truncate font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring"
-            href={`/workflows/${workflow.id}`}
+        <div  className="flex items-center gap-2">
+          <Button
+          variant={"link"}
+            className="truncate font-medium outline-none  after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring pointer-events-auto"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              router.push(`/workflows/${workflow.id}`);
+            }}
           >
             {workflow.name}
-          </Link>
+          </Button>
           {showPrivate && !workflow.isShared && (
             <span className="shrink-0 rounded border px-1.5 text-muted-foreground text-xs">
               Only you
@@ -52,7 +74,13 @@ function WorkflowRow({
       >
         {getRelativeTime(workflow.updatedAt)}
       </p>
+      {isOwner && (
+        <Button size="icon" variant="ghost" onClick={handleDelete}>
+          <Trash2 className="size-4 " />
+        </Button>
+      )}
     </li>
+    
   );
 }
 
@@ -76,19 +104,34 @@ export function WorkflowList({
     );
   }
 
+  const deleteWorkflow = async (id: string): Promise<void> => {
+    console.log("Deleting workflow:", id);
+    const response = await fetch(`/api/workflows/${id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    if (!response.ok) {
+      throw new Error("Failed to delete workflow");
+    }
+
+
+  }
+
   return (
     <div className="overflow-hidden rounded-lg border bg-card">
       <div
         aria-hidden="true"
-        className="hidden grid-cols-[minmax(0,1fr)_11rem_7rem] gap-x-6 border-b px-4 py-2 text-muted-foreground text-xs sm:grid"
+        className="hidden grid-cols-[minmax(0,1fr)_11rem_7rem_40px] gap-x-6 border-b px-4 py-2 text-muted-foreground text-xs sm:grid"
       >
         <span>Name</span>
         <span>Last run</span>
         <span>Edited</span>
+        <span></span>
       </div>
       <ul className="divide-y">
         {workflows.map((workflow) => (
           <WorkflowRow
+            onDelete={() => deleteWorkflow(workflow.id)}
             key={workflow.id}
             showPrivate={showPrivate}
             workflow={workflow}

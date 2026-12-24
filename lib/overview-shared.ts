@@ -15,9 +15,11 @@ export type OverviewWorkflow = {
   updatedAt: string;
   /** False when only its creator can see it */
   isShared: boolean;
+  isOwner: boolean;
   activeRunCount: number;
   /** The newest active run, otherwise the newest finished one */
   run: OverviewRun | null;
+
 };
 
 export type OverviewGroup = {
