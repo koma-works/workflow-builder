@@ -25,6 +25,7 @@ type GetJiraIssueResult =
         labels: string[];
         created?: string;
         updated?: string;
+        comments: any[];
         url: string;
       };
     }
@@ -143,11 +144,24 @@ async function stepHandler(
       }
     );
 
+    
     if (!response.ok) {
       return { success: false, error: { message: await readError(response) } };
     }
 
+    const commentsResponse = await fetch(
+      `${baseUrl}/rest/api/3/issue/${encodeURIComponent(input.issueKey.trim())}/comment`,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Basic ${btoa(`${email}:${token}`)}`,
+        },
+      }
+    );
+
     const issue = (await response.json()) as JiraIssue;
+    const comments = await commentsResponse.json()
     const { fields } = issue;
 
     return {
@@ -169,6 +183,7 @@ async function stepHandler(
         labels: fields.labels ?? [],
         created: fields.created,
         updated: fields.updated,
+        comments: comments,
         url: `${baseUrl}/browse/${issue.key}`,
       },
     };
