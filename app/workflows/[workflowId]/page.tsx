@@ -227,7 +227,7 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "b") {
         e.preventDefault();
         setIsPanelAnimating(true);
-        setPanelCollapsed((prev) => !prev);
+        setPanelCollapsed((prev: boolean) => !prev);
         setTimeout(() => setIsPanelAnimating(false), 350);
       }
     };
@@ -455,11 +455,11 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
 
         const validIds = new Set(allIntegrations.map((i) => i.id));
         const fixes = nodes
-          .map((node) => checkNodeIntegration(node, allIntegrations, validIds))
-          .filter((fix): fix is IntegrationFixResult => fix !== null);
+          .map((node: WorkflowNode) => checkNodeIntegration(node, allIntegrations, validIds))
+          .filter((fix: IntegrationFixResult | null): fix is IntegrationFixResult => fix !== null);
 
         for (const fix of fixes) {
-          const node = nodes.find((n) => n.id === fix.nodeId);
+          const node = nodes.find((n: WorkflowNode) => n.id === fix.nodeId);
           if (node) {
             updateNodeData({
               id: fix.nodeId,

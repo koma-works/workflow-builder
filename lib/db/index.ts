@@ -8,6 +8,7 @@ import {
   groups,
   integrationGroups,
   integrations,
+  projectRepositories,
   sessions,
   users,
   verifications,
@@ -34,6 +35,7 @@ const schema = {
   groupMembers,
   workflowGroups,
   integrationGroups,
+  projectRepositories,
 };
 
 const connectionString =

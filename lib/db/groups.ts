@@ -331,6 +331,31 @@ export function accessibleIntegrationCondition(userId: string): SQL {
 }
 
 /**
+ * SQL condition: connections the user can use while working in a group. Leaves
+ * out connections that only belong to their other groups.
+ */
+export function activeGroupIntegrationCondition(
+  userId: string,
+  activeGroupId: string | null
+): SQL | undefined {
+  if (!activeGroupId) {
+    return accessibleIntegrationCondition(userId);
+  }
+  const sharedIds = db
+    .select({ id: integrationGroups.integrationId })
+    .from(integrationGroups)
+    .where(eq(integrationGroups.groupId, activeGroupId));
+  return and(
+    accessibleIntegrationCondition(userId),
+    or(
+      eq(integrations.groupId, activeGroupId),
+      and(isNull(integrations.groupId), eq(integrations.userId, userId)),
+      inArray(integrations.id, sharedIds)
+    )
+  );
+}
+
+/**
  * Subquery: ids of the groups where the user is an owner or admin.
  */
 export function managedGroupIdsQuery(userId: string) {

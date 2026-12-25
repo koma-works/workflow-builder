@@ -3,32 +3,24 @@
 import { useSetAtom } from "jotai";
 import Link from "next/link";
 import { useEffect } from "react";
+import { AppHeader } from "@/components/app-header";
 import { AuthDialog } from "@/components/auth/dialog";
 import { KomaIcon } from "@/components/icons/koma-icon";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { UserMenu } from "@/components/workflows/user-menu";
 import { useOverview } from "@/hooks/use-overview";
 import { useSession } from "@/lib/auth-client";
 import type { Overview } from "@/lib/overview-shared";
 import { resetEditorAtom } from "@/lib/workflow-store";
 import { GroupList } from "./group-list";
 import { NewWorkflowButton, WorkflowList } from "./workflow-list";
-import { HelpCircleIcon, Info, SquareXIcon, Variable } from "lucide-react";
+import { Info } from "lucide-react";
 import {
   getIntegration,
   getSortedIntegrationTypes,
 } from "@/plugins";
 import { IntegrationType } from "@/lib/types/integration";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "../ui/sheet";
-import { Label } from "../ui/label";
-import { Input } from "../ui/input";
-import { Textarea } from "../ui/textarea";
-import { SchemaBuilder, SchemaField } from "../workflow/config/schema-builder";
-import { schema } from "better-auth/client/plugins";
-import { EnvSheet } from "@/lib/env-sheet";
 
 function getRunningSummary({ workflows }: Overview): string {
   const running = workflows.filter((w) => w.activeRunCount > 0).length;
@@ -143,31 +135,7 @@ export function OverviewPage() {
     // The body doesn't scroll and the root layout ignores the pointer, both
     // for the canvas, so this page has its own scroll area
     <div className="pointer-events-auto h-dvh overflow-y-auto bg-background">
-      <header className="border-b">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link className="flex items-center gap-3 font-semibold" href="/">
-            <KomaIcon className="w-24 h-16 rounded text-left" text={["Agent", "Flows"]} />            
-          </Link>
-
-          <Tabs defaultValue="workflows" className="flex flex-row gap-2" orientation="horizontal">
-            <TabsList className="flex flex-row gap-2 bg-transparent border-none text-muted-foreground">  
-              {["workflows", "plugins", "settings", "help"].map((tab) => (
-                <TabsTrigger disabled={tab != "workflows"} key={tab} value={tab} className="bg-transparent text-muted-foreground hover:bg-primary/20 hover:text-primary-foreground text-sm font-medium px-2 py-1 rounded-lg border-none data-[state=active]:bg-transparent! data-[state=active]:text-primary-foreground capitalize">
-                  <Link href={`#${tab}`}>{tab}</Link>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-
-          <div className="flex flex-row gap-4 justify-center">
-               
-
-
-              <EnvSheet />
-            <UserMenu />
-          </div>
-        </div>
-      </header>
+      <AppHeader section="workflows" />
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         {isPending && !session && (
           <div className="flex justify-center py-24">

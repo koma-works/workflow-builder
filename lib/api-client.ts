@@ -10,6 +10,16 @@ import type {
   InviteInfo,
 } from "./groups-shared";
 import type { Overview } from "./overview-shared";
+import type {
+  ProjectDetails,
+  ProjectList,
+  ProjectPullRequests,
+  ProjectRepositoryInfo,
+  ProjectTickets,
+  PullRequestState,
+  RepositoryOption,
+  TicketRun,
+} from "./projects-shared";
 import type { SingleNodeRunRequest } from "./single-node-run";
 import type { IntegrationConfig, IntegrationType } from "./types/integration";
 import type { WorkflowEdge, WorkflowNode } from "./workflow-store";
@@ -692,6 +702,76 @@ export const overviewApi = {
   get: () => apiCall<Overview>("/api/overview"),
 };
 
+// Projects API. A project is read from Jira through the given connection
+function projectUrl(
+  projectKey: string,
+  path: string,
+  params: Record<string, string>
+) {
+  return `/api/projects/${encodeURIComponent(projectKey)}${path}?${new URLSearchParams(params)}`;
+}
+
+export const projectApi = {
+  getAll: () => apiCall<ProjectList>("/api/projects"),
+
+  get: (projectKey: string, connection: string, statuses: string[] | null = null, assignee: string | null = null) =>
+    apiCall<ProjectDetails>(projectUrl(projectKey, "", { connection, statuses: statuses?.join(",") || "", assignee: assignee || "" })),
+
+  getTickets: (
+    projectKey: string,
+    connection: string,
+    filter: { search: string; includeDone: boolean; statuses: string[] | null; assignee: string | null }
+  ) =>
+    apiCall<ProjectTickets>(
+      projectUrl(projectKey, "/tickets", {
+        connection,
+        search: filter.search,
+        includeDone: String(filter.includeDone),
+        ...(filter.statuses && filter.statuses.length > 0 ? { statuses: filter.statuses.join(",") } : {}),
+        ...(filter.assignee ? { assignee: filter.assignee } : {}),
+      })
+    ),
+
+  // Newest run of each ticket that was started
+  getRuns: (projectKey: string, connection: string) =>
+    apiCall<TicketRun[]>(projectUrl(projectKey, "/runs", { connection })),
+
+  getPullRequests: (
+    projectKey: string,
+    connection: string,
+    state: PullRequestState
+  ) =>
+    apiCall<ProjectPullRequests>(
+      projectUrl(projectKey, "/pull-requests", { connection, state })
+    ),
+
+  // Repositories a Bitbucket or GitHub connection can read
+  searchRepositories: (integrationId: string, search: string) =>
+    apiCall<RepositoryOption[]>(
+      `/api/repositories?${new URLSearchParams({ integrationId, search })}`
+    ),
+
+  linkRepository: (
+    projectKey: string,
+    connection: string,
+    repository: { integrationId: string; fullName: string }
+  ) =>
+    apiCall<ProjectRepositoryInfo>(
+      projectUrl(projectKey, "/repositories", { connection }),
+      { method: "POST", body: JSON.stringify(repository) }
+    ),
+
+  unlinkRepository: (
+    projectKey: string,
+    connection: string,
+    repositoryId: string
+  ) =>
+    apiCall<{ success: boolean }>(
+      projectUrl(projectKey, `/repositories/${repositoryId}`, { connection }),
+      { method: "DELETE" }
+    ),
+};
+
 // Groups API (multi-tenancy)
 export const groupApi = {
   getAll: () => apiCall<GroupSummary[]>("/api/groups"),
@@ -797,6 +877,7 @@ export const api = {
   aiGateway: aiGatewayApi,
   group: groupApi,
   overview: overviewApi,
+  project: projectApi,
   integration: integrationApi,
   user: userApi,
   workflow: workflowApi,

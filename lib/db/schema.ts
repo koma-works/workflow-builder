@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   boolean,
@@ -8,8 +8,10 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { GroupRole } from "../groups-shared";
+import type { RepositoryProvider } from "../projects-shared";
 import type { IntegrationType } from "../types/integration";
 import { generateId } from "../utils/id";
 
@@ -265,6 +267,56 @@ export const integrationGroups = pgTable(
   ]
 );
 
+// Repositories linked to a Jira project. The project itself is read from Jira,
+// so it is identified by its site and key.
+export const projectRepositories = pgTable(
+  "project_repositories",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    // Host of the Jira site, for example "my-team.atlassian.net"
+    jiraSite: text("jira_site").notNull(),
+    projectKey: text("project_key").notNull(),
+    // Group that sees the link. Without one, only the creator sees it.
+    groupId: text("group_id").references((): AnyPgColumn => groups.id, {
+      onDelete: "cascade",
+    }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    // Connection used to read the repository
+    integrationId: text("integration_id")
+      .notNull()
+      .references(() => integrations.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull().$type<RepositoryProvider>(),
+    // "workspace/repository" on Bitbucket, "owner/repository" on GitHub
+    fullName: text("full_name").notNull(),
+    defaultBranch: text("default_branch"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("project_repositories_group_idx")
+      .on(
+        table.groupId,
+        table.jiraSite,
+        table.projectKey,
+        table.provider,
+        table.fullName
+      )
+      .where(sql`${table.groupId} is not null`),
+    uniqueIndex("project_repositories_user_idx")
+      .on(
+        table.userId,
+        table.jiraSite,
+        table.projectKey,
+        table.provider,
+        table.fullName
+      )
+      .where(sql`${table.groupId} is null`),
+  ]
+);
+
 // Relations
 export const workflowExecutionsRelations = relations(
   workflowExecutions,
@@ -290,4 +342,5 @@ export type ApiKey = typeof apiKeys.$inferSelect;
 export type Group = typeof groups.$inferSelect;
 export type NewGroup = typeof groups.$inferInsert;
 export type GroupMember = typeof groupMembers.$inferSelect;
+export type ProjectRepository = typeof projectRepositories.$inferSelect;
 export type NewApiKey = typeof apiKeys.$inferInsert;

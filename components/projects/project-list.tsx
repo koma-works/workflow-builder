@@ -1,0 +1,137 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { IntegrationsOverlay } from "@/components/overlays/integrations-overlay";
+import { useOverlay } from "@/components/overlays/overlay-provider";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useLoad } from "@/hooks/use-load";
+import { api } from "@/lib/api-client";
+import { useSession } from "@/lib/auth-client";
+import type { ProjectSummary } from "@/lib/projects-shared";
+import { EmptyState, LoadState, PartialFailure } from "./load-state";
+
+function getRepositoryLabel(count: number): string {
+  if (count === 0) {
+    return "No repositories";
+  }
+  return count === 1 ? "1 repository" : `${count} repositories`;
+}
+
+function ProjectRow({ project }: { project: ProjectSummary }) {
+  return (
+    <li className="relative grid gap-x-6 gap-y-1 px-4 py-3 transition-colors focus-within:bg-accent hover:bg-accent sm:grid-cols-[7rem_minmax(0,1fr)_12rem_9rem] sm:items-center">
+      <span className="font-mono text-muted-foreground text-sm">
+        {project.key}
+      </span>
+      <Link
+        className="truncate font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+        href={`/projects/${project.key}?connection=${project.connectionId}`}
+      >
+        {project.name}
+      </Link>
+      <span className="truncate text-muted-foreground text-sm">
+        {project.lead}
+      </span>
+      <span
+        className={
+          project.repositoryCount > 0
+            ? "text-sm"
+            : "text-muted-foreground text-sm"
+        }
+      >
+        {getRepositoryLabel(project.repositoryCount)}
+      </span>
+    </li>
+  );
+}
+
+function matches({ key, name }: ProjectSummary, search: string): boolean {
+  return `${key} ${name}`.toLowerCase().includes(search.trim().toLowerCase());
+}
+
+export function ProjectList() {
+  const { data: session } = useSession();
+  const { open: openOverlay } = useOverlay();
+  const [search, setSearch] = useState("");
+  // Load again when the user switches group
+  const { data, error, isLoading, reload } = useLoad(
+    session?.activeGroupId ?? "",
+    api.project.getAll
+  );
+
+  // Projects with repositories first. The rest keeps Jira's order, by name
+  const projects = (data?.projects ?? [])
+    .filter((project) => matches(project, search))
+    .sort(
+      (a, b) => Number(b.repositoryCount > 0) - Number(a.repositoryCount > 0)
+    );
+
+  const renderContent = () => {
+    if (!data || error) {
+      return <LoadState error={isLoading ? null : error} onRetry={reload} />;
+    }
+    if (!data.hasConnection) {
+      return (
+        <EmptyState title="No Jira connection yet">
+          <p className="mb-6">
+            Add a Jira connection to see its projects here.
+          </p>
+          <div className="flex justify-center gap-2">
+            <Button onClick={() => openOverlay(IntegrationsOverlay)}>
+              Open connections
+            </Button>
+            <Button onClick={reload} variant="outline">
+              Check again
+            </Button>
+          </div>
+        </EmptyState>
+      );
+    }
+    if (projects.length === 0) {
+      return (
+        <EmptyState
+          title={search ? "No project matches your search" : "No projects"}
+        />
+      );
+    }
+    return (
+      <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+        {projects.map((project) => (
+          <ProjectRow
+            key={`${project.connectionId}/${project.key}`}
+            project={project}
+          />
+        ))}
+      </ul>
+    );
+  };
+
+  return (
+    <>
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="display text-4xl">Projects</h1>
+          <p className="mt-2 text-muted-foreground">
+            Your Jira projects, with their tickets and pull requests
+          </p>
+        </div>
+        <Input
+          aria-label="Search projects"
+          className="w-full sm:w-64"
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search projects"
+          type="search"
+          value={search}
+        />
+      </div>
+      {data?.failedConnections.map(({ name, message }) => (
+        <PartialFailure key={name}>
+          {name} couldn't be read: {message}
+        </PartialFailure>
+      ))}
+      {renderContent()}
+    </>
+  );
+}
