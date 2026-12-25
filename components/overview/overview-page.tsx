@@ -151,9 +151,7 @@ export function OverviewPage() {
         <div className="flex flex-row gap-2 justify-between items-center">
            <p className="text-sm text-secondary-foreground opacity-65 text-center">© 2026. All rights reserved.</p>
 
-          <Link hidden href="/docs" className="text-base font-medium text-secondary-foreground opacity-65 hover:text-primary">
-          Documentation
-          </Link>
+         
 
           <div className="flex flex-row gap-2 justify-center">
           <KomaIcon className="w-10 h-10 text-secondary-foreground" text={["M", "K"]} />
