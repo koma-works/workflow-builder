@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import postgres from "postgres";
 import { auth } from "@/lib/auth";
-import { getIntegration as getIntegrationFromDb } from "@/lib/db/integrations";
+import {
+  getIntegration as getIntegrationFromDb,
+  mergeConfig,
+} from "@/lib/db/integrations";
+import type { IntegrationConfig } from "@/lib/types/integration";
 import {
   getCredentialMapping,
   getIntegration as getPluginFromRegistry,
@@ -46,8 +50,14 @@ export async function POST(
       );
     }
 
+    // Changes that the user typed but has not saved yet
+    const body: { config?: IntegrationConfig } = await request
+      .json()
+      .catch(() => ({}));
+    const config = mergeConfig(integration.config, body.config ?? {});
+
     if (integration.type === "database") {
-      const result = await testDatabaseConnection(integration.config.url);
+      const result = await testDatabaseConnection(config.url);
       return NextResponse.json(result);
     }
 
@@ -67,7 +77,7 @@ export async function POST(
       );
     }
 
-    const credentials = getCredentialMapping(plugin, integration.config);
+    const credentials = getCredentialMapping(plugin, config);
 
     const testFn = await plugin.testConfig.getTestFunction();
     const testResult = await testFn(credentials);

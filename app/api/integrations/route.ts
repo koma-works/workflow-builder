@@ -24,7 +24,9 @@ export type GetIntegrationsResponse = {
   groupName: string | null;
   createdAt: string;
   updatedAt: string;
-  // Config is intentionally excluded for security
+  // Names of the config values that are filled in, for those who can edit them.
+  // The values themselves are intentionally excluded for security
+  configuredKeys?: string[];
 }[];
 
 export type CreateIntegrationRequest = {
@@ -90,6 +92,11 @@ export async function GET(request: Request) {
           : null,
         createdAt: integration.createdAt.toISOString(),
         updatedAt: integration.updatedAt.toISOString(),
+        configuredKeys: canManage(integration)
+          ? Object.keys(integration.config).filter(
+              (key) => integration.config[key]
+            )
+          : undefined,
       })
     );
 

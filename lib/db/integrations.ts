@@ -219,7 +219,21 @@ export async function createIntegration(
 }
 
 /**
- * Update an integration
+ * Add changed values to a stored config. Empty values are left out, because
+ * the form only sends what the user typed and can't show stored secrets.
+ */
+export function mergeConfig(
+  stored: IntegrationConfig,
+  changes: IntegrationConfig
+): IntegrationConfig {
+  return {
+    ...stored,
+    ...Object.fromEntries(Object.entries(changes).filter(([, value]) => value)),
+  };
+}
+
+/**
+ * Update an integration. Config values that are not in `updates` are kept.
  */
 export async function updateIntegration(
   integrationId: string,
@@ -238,7 +252,13 @@ export async function updateIntegration(
   }
 
   if (updates.config !== undefined) {
-    updateData.config = encryptConfig(updates.config);
+    const current = await getIntegration(integrationId, userId);
+    if (!current) {
+      return null;
+    }
+    updateData.config = encryptConfig(
+      mergeConfig(current.config, updates.config)
+    );
   }
 
   const [result] = await db

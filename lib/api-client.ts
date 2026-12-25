@@ -341,6 +341,8 @@ export type Integration = {
   groupName?: string | null;
   createdAt: string;
   updatedAt: string;
+  // Names of the config values that are filled in. Only for those who can edit
+  configuredKeys?: string[];
 };
 
 export type IntegrationWithConfig = Integration & {
@@ -398,7 +400,7 @@ export const integrationApi = {
       body: JSON.stringify(data),
     }),
 
-  // Update integration
+  // Update integration. Config values that are left out are kept
   update: (id: string, data: { name?: string; config?: IntegrationConfig }) =>
     apiCall<IntegrationWithConfig>(`/api/integrations/${id}`, {
       method: "PUT",
@@ -411,12 +413,13 @@ export const integrationApi = {
       method: "DELETE",
     }),
 
-  // Test existing integration connection
-  testConnection: (integrationId: string) =>
+  // Test existing integration connection, optionally with unsaved changes
+  testConnection: (integrationId: string, changes?: IntegrationConfig) =>
     apiCall<{ status: "success" | "error"; message: string }>(
       `/api/integrations/${integrationId}/test`,
       {
         method: "POST",
+        body: JSON.stringify({ config: changes }),
       }
     ),
 

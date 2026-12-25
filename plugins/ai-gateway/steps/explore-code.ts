@@ -1,4 +1,5 @@
-import type { StepInput } from "@/lib/steps/step-handler";
+import type { StepInput, withStepLogging } from "@/lib/steps/step-handler";
+import { fetchCredentials } from "@/lib/credential-fetcher";
 import {
   type AgentTask,
   completeAction,
@@ -123,7 +124,7 @@ function readInput(input: ExploreCodeInput) {
  * workflow can pause until the agent is done.
  */
 export async function exploreCodeStep(
-  input: ExploreCodeInput
+  input: ExploreCodeInput,
 ): Promise<ExploreCodeResult> {
   const { _context, actionType, integrationId, ...loggedInput } = input;
   const log = await startAction(_context, loggedInput);

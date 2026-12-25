@@ -3,7 +3,10 @@ import "server-only";
 import { fetchCredentials } from "@/lib/credential-fetcher";
 import { type StepInput, withStepLogging } from "@/lib/steps/step-handler";
 import { getErrorMessage } from "@/lib/utils";
-import type { AiGatewayCredentials } from "../credentials";
+import {
+  type AiGatewayCredentials,
+  getMissingFieldsError,
+} from "../credentials";
 
 type ReviewTicketResult =
   | {
@@ -383,7 +386,12 @@ export async function reviewTicketStep(
     ? await fetchCredentials(input.integrationId)
     : {};
 
-  return withStepLogging(input, () => stepHandler(input, credentials));
+  return withStepLogging(input, async () => {
+    const message = getMissingFieldsError(credentials);
+    return message
+      ? { success: false, error: { message } }
+      : await stepHandler(input, credentials);
+  });
 }
 reviewTicketStep.maxRetries = 0;
 

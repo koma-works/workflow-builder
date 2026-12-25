@@ -6,7 +6,10 @@ import type { StepContext } from "@/lib/steps/step-handler";
 import { getErrorMessage } from "@/lib/utils";
 import { redactSensitiveData } from "@/lib/utils/redact";
 import { logStepCompleteDb, logStepStartDb } from "@/lib/workflow-logging";
-import type { AiGatewayCredentials } from "./credentials";
+import {
+  type AiGatewayCredentials,
+  getMissingFieldsError,
+} from "./credentials";
 
 /**
  * Steps behind the Build and Test Pull Request and Explore Code actions.
@@ -88,6 +91,7 @@ class HttpError extends Error {
 
 const NO_CHANGES_EXIT_CODE = 3;
 const TIMEOUT_EXIT_CODES = [124, 137];
+const GITHUB_TOKEN_PATTERN = /^(gh[a-z]_|github_pat_)/;
 
 // Wakes the workflow when the script ends, however it ends. The address only
 // says "look now" and carries no result, so it is fine for the agent to see it.
@@ -225,7 +229,7 @@ async function getCredentials(integrationId?: string) {
   const gitToken = credentials.CODING_AGENT_GIT_TOKEN;
   if (!(apiKey && vercelToken && teamId && projectId && gitToken)) {
     throw new FatalError(
-      "AI_GATEWAY_API_KEY, VERCEL_TOKEN, VERCEL_TEAM_ID, VERCEL_PROJECT_ID and CODING_AGENT_GIT_TOKEN must be configured. Please add them in Project Integrations."
+      getMissingFieldsError(credentials) ?? "The connection is incomplete"
     );
   }
   return { apiKey, vercelToken, teamId, projectId, gitToken };
@@ -269,6 +273,49 @@ async function stopSandbox(credentials: Credentials, sessionId: string) {
   }).catch(() => undefined);
 }
 
+function getGitAuthorization(host: string, gitToken: string): string {
+  const user = host === "github.com" ? "x-access-token" : "x-token-auth";
+  return `Basic ${btoa(`${user}:${gitToken}`)}`;
+}
+
+/**
+ * Asks the Git host for the repository the way a clone does. Git itself only
+ * says that it can't ask for a username, whatever is wrong with the token.
+ */
+async function checkGitAccess(
+  { host, owner, repo }: PullRequestTarget,
+  gitToken: string
+): Promise<void> {
+  const response = await fetch(
+    `https://${host}/${owner}/${repo}.git/info/refs?service=git-upload-pack`,
+    {
+      headers: {
+        Authorization: getGitAuthorization(host, gitToken),
+        "User-Agent": "git/workflow-builder",
+      },
+      signal: AbortSignal.timeout(20_000),
+    }
+  ).catch(() => undefined);
+  // Anything else, such as an outage, shows up in the clone
+  if (!(response && [401, 403, 404].includes(response.status))) {
+    return;
+  }
+
+  const isGitHub = host === "github.com";
+  const looksLikeGitHub = GITHUB_TOKEN_PATTERN.test(gitToken);
+  if (looksLikeGitHub && !isGitHub) {
+    throw new FatalError(
+      "The connection's Git Access Token is a GitHub token, but the repository is on Bitbucket. Use a connection with a Bitbucket token."
+    );
+  }
+  const needed = isGitHub
+    ? "It needs a GitHub token that can read the repository's contents."
+    : "It needs a Bitbucket access token with the Repositories: Read permission, or an Atlassian API token created with scopes, including read:repository:bitbucket.";
+  throw new FatalError(
+    `${host} refused the connection's Git Access Token for ${owner}/${repo} (HTTP ${response.status}). ${needed} Also check the repository URL and that the token has not expired.`
+  );
+}
+
 /**
  * The firewall adds the credentials to outgoing requests, so no agent ever
  * holds them. Testing and exploring agents can clone the repository but not
@@ -280,9 +327,8 @@ function getNetworkPolicy(
   { apiKey, gitToken }: Credentials,
   callbackUrl: string
 ) {
-  const user = target.host === "github.com" ? "x-access-token" : "x-token-auth";
   const transform = [
-    { headers: { Authorization: `Basic ${btoa(`${user}:${gitToken}`)}` } },
+    { headers: { Authorization: getGitAuthorization(target.host, gitToken) } },
   ];
   const repositoryPath = `/${target.owner}/${target.repo}.git`;
   const paths =
@@ -364,10 +410,11 @@ export async function startAgent(
   let sessionId: string | undefined;
   try {
     credentials = await getCredentials(target.integrationId);
+    await checkGitAccess(target, credentials.gitToken);
     const created = (await (
       await callVercel(credentials, "/v3/sandboxes", {
         body: {
-          projectId: credentials.projectId,
+          projectId: credentials.projectId || "",
           name: `${task.kind === "explore" ? "code" : "pull-request"}-${task.kind}-${crypto.randomUUID().slice(0, 8)}`,
           // Room for cloning and pushing around the agent's own time limit
           timeout: (target.timeoutMinutes + 5) * 60_000,
@@ -421,11 +468,13 @@ export async function startAgent(
 
     return { kind: task.kind, sessionId, commandId: started.command.id, log };
   } catch (error) {
+    console.error("[Pull Request Agents] Failed to start agent:", error);
     // Do not leave a billed sandbox running when the agent never started
     if (credentials && sessionId) {
       await stopSandbox(credentials, sessionId);
     }
     const message = `Could not start the agent: ${getErrorMessage(error)}`;
+    console.error("[Pull Request Agents] Failed to start agent:", message);
     await completeLog(log, { error: message });
     throw new FatalError(message);
   }
@@ -526,6 +575,13 @@ function readOutcome(
   const answer = line ? (JSON.parse(line) as AgentAnswer) : undefined;
   const changed = exitCode !== NO_CHANGES_EXIT_CODE;
   if ((changed && exitCode !== 0) || !answer || answer.is_error) {
+    if (stderr.includes("could not read Username")) {
+      return {
+        success: false,
+        error:
+          "The sandbox could not sign in to the Git host, although the Git Access Token works. Vercel adds the token to the sandbox's requests, which needs a Pro or Enterprise plan.",
+      };
+    }
     // An agent's own error is in its answer, one from git is in stderr
     const reason = answer?.is_error ? answer.result : stderr.slice(-1000);
     return {

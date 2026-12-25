@@ -3,7 +3,10 @@ import "server-only";
 import { fetchCredentials } from "@/lib/credential-fetcher";
 import { type StepInput, withStepLogging } from "@/lib/steps/step-handler";
 import { getErrorMessage } from "@/lib/utils";
-import type { AiGatewayCredentials } from "../credentials";
+import {
+  type AiGatewayCredentials,
+  getMissingFieldsError,
+} from "../credentials";
 
 type RunCodingAgentResult =
   | {
@@ -55,7 +58,7 @@ async function stepHandler(
   const teamId = credentials.VERCEL_TEAM_ID;
   const projectId = credentials.VERCEL_PROJECT_ID;
   const gitToken = credentials.CODING_AGENT_GIT_TOKEN;
-  if (!(apiKey && vercelToken && teamId && projectId && gitToken)) {
+  if (!apiKey) {
     return fail(
       "AI_GATEWAY_API_KEY, VERCEL_TOKEN, VERCEL_TEAM_ID, VERCEL_PROJECT_ID and CODING_AGENT_GIT_TOKEN must be configured. Please add them in Project Integrations."
     );
@@ -169,7 +172,7 @@ curl -sS --fail-with-body -X POST "$PR_URL" -H "Content-Type: application/json" 
 
   const callSandbox = async (path: string, body: unknown) => {
     const response = await fetch(
-      `https://api.vercel.com${path}?teamId=${encodeURIComponent(teamId)}`,
+      `https://api.vercel.com${path}?teamId=${encodeURIComponent(teamId || "")}`,
       {
         method: "POST",
         headers: {
@@ -296,7 +299,12 @@ export async function runCodingAgentStep(
     ? await fetchCredentials(input.integrationId)
     : {};
 
-  return withStepLogging(input, () => stepHandler(input, credentials));
+  return withStepLogging(input, async () => {
+    const message = getMissingFieldsError(credentials);
+    return message
+      ? { success: false, error: { message } }
+      : await stepHandler(input, credentials);
+  });
 }
 runCodingAgentStep.maxRetries = 0;
 

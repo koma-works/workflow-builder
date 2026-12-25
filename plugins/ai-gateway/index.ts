@@ -66,7 +66,7 @@ const aiGatewayPlugin: IntegrationPlugin = {
       configKey: "gitToken",
       envVar: "CODING_AGENT_GIT_TOKEN",
       helpText:
-        "Only needed for the code, ticket and pull request actions. A GitHub or Bitbucket token that can read the repository. All but Explore Code and Review Ticket also need to write to it and its pull requests.",
+        "Only needed for the code, ticket and pull request actions. A token from the site that hosts the repository, and that can read it. For Bitbucket, use an access token or an Atlassian API token created with scopes. All but Explore Code and Review Ticket also need to write to it and its pull requests.",
     },
   ],
 

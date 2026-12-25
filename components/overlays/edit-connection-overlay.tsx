@@ -31,15 +31,18 @@ type EditConnectionOverlayProps = {
 };
 
 /**
- * Secret field with "Configured" state for edit mode
+ * Field that shows "Configured" instead of the stored value, until the user
+ * clicks Change
  */
-function SecretField({
+function CredentialField({
   fieldId,
   label,
   configKey,
   placeholder,
   helpText,
   helpLink,
+  type = "password",
+  isConfigured,
   value,
   onChange,
 }: {
@@ -49,6 +52,8 @@ function SecretField({
   placeholder?: string;
   helpText?: string;
   helpLink?: { url: string; text: string };
+  type?: string;
+  isConfigured: boolean;
   value: string;
   onChange: (key: string, value: string) => void;
 }) {
@@ -57,7 +62,7 @@ function SecretField({
   const hasNewValue = value.length > 0;
 
   // Show "Configured" state until user clicks Change
-  if (!(isEditing || hasNewValue)) {
+  if (isConfigured && !(isEditing || hasNewValue)) {
     return (
       <div className="space-y-2">
         <Label htmlFor={fieldId}>{label}</Label>
@@ -89,10 +94,10 @@ function SecretField({
           id={fieldId}
           onChange={(e) => onChange(configKey, e.target.value)}
           placeholder={placeholder}
-          type="password"
+          type={type}
           value={value}
         />
-        {(isEditing || hasNewValue) && (
+        {isConfigured && (
           <Button
             onClick={() => {
               onChange(configKey, "");
@@ -181,10 +186,10 @@ export function EditConnectionOverlay({
       setSaving(true);
       setTestResult(null);
 
-      const result = await api.integration.testCredentials({
-        type: integration.type,
-        config,
-      });
+      const result = await api.integration.testConnection(
+        integration.id,
+        config
+      );
 
       if (result.status === "error") {
         push(ConfirmOverlay, {
@@ -226,10 +231,7 @@ export function EditConnectionOverlay({
 
       if (hasNewConfig) {
         // Test new credentials
-        result = await api.integration.testCredentials({
-          type: integration.type,
-          config,
-        });
+        result = await api.integration.testConnection(integration.id, config);
       } else {
         // Test existing credentials
         result = await api.integration.testConnection(integration.id);
@@ -264,15 +266,18 @@ export function EditConnectionOverlay({
   // Get plugin form fields
   const plugin = getIntegration(integration.type);
   const formFields = plugin?.formFields;
+  const isConfigured = (key: string) =>
+    integration.configuredKeys?.includes(key) ?? false;
 
   // Render config fields
   const renderConfigFields = () => {
     if (integration.type === "database") {
       return (
-        <SecretField
+        <CredentialField
           configKey="url"
           fieldId="url"
           helpText="Connection string in the format: postgresql://user:password@host:port/database"
+          isConfigured={isConfigured("url")}
           label="Database URL"
           onChange={updateConfig}
           placeholder="postgresql://user:password@host:port/database"
@@ -283,51 +288,21 @@ export function EditConnectionOverlay({
 
     if (!formFields) return null;
 
-    return formFields.map((field) => {
-      if (field.type === "password") {
-        return (
-          <SecretField
-            configKey={field.configKey}
-            fieldId={field.id}
-            helpLink={field.helpLink}
-            helpText={field.helpText}
-            key={field.id}
-            label={field.label}
-            onChange={updateConfig}
-            placeholder={field.placeholder}
-            value={config[field.configKey] || ""}
-          />
-        );
-      }
-
-      return (
-        <div className="space-y-2" key={field.id}>
-          <Label htmlFor={field.id}>{field.label}</Label>
-          <Input
-            id={field.id}
-            onChange={(e) => updateConfig(field.configKey, e.target.value)}
-            placeholder={field.placeholder}
-            type={field.type}
-            value={config[field.configKey] || ""}
-          />
-          {(field.helpText || field.helpLink) && (
-            <p className="text-muted-foreground text-xs">
-              {field.helpText}
-              {field.helpLink && (
-                <a
-                  className="underline hover:text-foreground"
-                  href={field.helpLink.url}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  {field.helpLink.text}
-                </a>
-              )}
-            </p>
-          )}
-        </div>
-      );
-    });
+    return formFields.map((field) => (
+      <CredentialField
+        configKey={field.configKey}
+        fieldId={field.id}
+        helpLink={field.helpLink}
+        helpText={field.helpText}
+        isConfigured={isConfigured(field.configKey)}
+        key={field.id}
+        label={field.label}
+        onChange={updateConfig}
+        placeholder={field.placeholder}
+        type={field.type}
+        value={config[field.configKey] || ""}
+      />
+    ));
   };
 
   return (
@@ -352,7 +327,7 @@ export function EditConnectionOverlay({
       title={`Edit ${getLabel(integration.type)}`}
     >
       <p className="-mt-2 mb-4 text-muted-foreground text-sm">
-        Update your connection credentials
+        Fields you leave alone keep their saved values
       </p>
 
       <div className="space-y-4">
