@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import type { SVGProps } from "react";
 
 export function KomaIcon(props: SVGProps<SVGSVGElement>) {
@@ -7,10 +8,11 @@ export function KomaIcon(props: SVGProps<SVGSVGElement>) {
       viewBox="0 0 512 512"
       width={512}
       height={512}
-      {...props}
+
+      className={cn("rounded-2xl text-current", props.className)}
     >
       <title>KOMA</title>
-      <rect width={512} height={512} fill="#101211" />
+      <rect  width={512} height={512} fill={"var(--background)"}  strokeWidth="17" strokeLinejoin="miter" strokeMiterlimit="10"/>
       <text
         x={256}
         y={228}
@@ -19,9 +21,9 @@ export function KomaIcon(props: SVGProps<SVGSVGElement>) {
         fontSize={158}
         fontWeight={700}
         letterSpacing={-6.3}
-        fill="#F5F4F1"
+        fill="currentColor"
       >
-        KO<tspan fill="#6C8FF5">,</tspan>
+        AI<tspan fill="#6C8FF5">,</tspan>
       </text>
       <text
         x={256}
@@ -31,9 +33,9 @@ export function KomaIcon(props: SVGProps<SVGSVGElement>) {
         fontSize={158}
         fontWeight={700}
         letterSpacing={-6.3}
-        fill="#F5F4F1"
+        fill="currentColor"
       >
-        MA
+        FLOW
       </text>
     </svg>
   );

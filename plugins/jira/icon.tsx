@@ -3,7 +3,7 @@ export function JiraIcon({ className }: { className?: string }) {
     <svg
       aria-label="Jira logo"
       className={className}
-      fill="currentColor"
+      fill="#0146b3"
       viewBox="0 0 24 24"
       xmlns="http://www.w3.org/2000/svg"
     >
