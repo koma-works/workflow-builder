@@ -1,5 +1,6 @@
 # Knowledge base
 
+- [One-page introduction](./one-pager.html) (shown at `/about` in the app)
 - [Google Chat trigger](./guides/google-chat-trigger.md)
 - [Worklogger prompt](./guides/worklogger-prompt.md)
 - [Oboarding](./guides/Onboarding%20guide%20Workflow%20Builder.md)
