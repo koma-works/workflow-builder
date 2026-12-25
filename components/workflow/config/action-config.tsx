@@ -41,6 +41,7 @@ import {
 } from "@/plugins";
 import { ActionConfigRenderer } from "./action-config-renderer";
 import { SchemaBuilder, type SchemaField } from "./schema-builder";
+import { Integration } from "@/lib/api-client";
 
 type ActionConfigProps = {
   config: Record<string, unknown>;
@@ -507,12 +508,12 @@ export function ActionConfig({
   // Check if there are existing connections for this integration type
   const hasExistingConnections = useMemo(() => {
     if (!integrationType) return false;
-    return globalIntegrations.some((i) => i.type === integrationType);
+    return globalIntegrations.some((i: Integration) => i.type === integrationType);
   }, [integrationType, globalIntegrations]);
 
   const handleConsentSuccess = (integrationId: string) => {
     onUpdateConfig("integrationId", integrationId);
-    setIntegrationsVersion((v) => v + 1);
+    setIntegrationsVersion((v: number) => v + 1);
   };
 
   const openConnectionOverlay = () => {
@@ -520,7 +521,7 @@ export function ActionConfig({
       push(ConfigureConnectionOverlay, {
         type: integrationType,
         onSuccess: (integrationId: string) => {
-          setIntegrationsVersion((v) => v + 1);
+          setIntegrationsVersion((v: number) => v + 1);
           onUpdateConfig("integrationId", integrationId);
         },
       });

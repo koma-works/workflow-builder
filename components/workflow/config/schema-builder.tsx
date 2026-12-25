@@ -25,7 +25,7 @@ export type SchemaField = {
 
 type SchemaBuilderProps = {
   schema: SchemaField[];
-  defaultValues: Record<string, any>;
+  defaultValues?: Record<string, string | number | boolean | null>;
   onChange: (schema: SchemaField[]) => void;
   disabled?: boolean;
   level?: number;
@@ -51,8 +51,9 @@ export function SchemaBuilder({
   },
 }: SchemaBuilderProps) {
   const addField = () => {
-    onChange([...schema, { id: nanoid(), name: "", type: "string", default: defaultValues[schema.find((field) => field.name === "")?.name || ""] || null }]);
+    onChange([...schema, { id: nanoid(), name: "", type: "string", default: defaultFieldValue as string | null }]);
   };
+  const defaultFieldValue = defaultValues?.[schema.find((field) => field.name === "")?.name || ""] || null;
 
   const resetDependentFields = (
     field: SchemaField,
@@ -183,7 +184,7 @@ export function SchemaBuilder({
                 </Label>
                 <Select
                   disabled={disabled}
-                  onValueChange={(value: SchemaField["itemType"]) =>
+                  onValueChange={(value: string) =>
                     updateField(index, {
                       itemType: value as SchemaField["itemType"],
                     })
@@ -210,7 +211,7 @@ export function SchemaBuilder({
               <div className="mt-2">
                 <Label className="mb-2 block">Object Properties</Label>
                 <SchemaBuilder
-                  defaultValues={fieldDefault || {}}
+                  defaultValues={{}}
                   disabled={disabled}
                   level={level + 1}
                   onChange={(fields) => updateNestedFields(index, fields)}
@@ -224,7 +225,7 @@ export function SchemaBuilder({
                 <Label className="mb-2 block">Array Item Properties</Label>
                 <SchemaBuilder
                 
-                  defaultValues={fieldDefault || {}}
+                  defaultValues={{}}
                   disabled={disabled}
                   level={level + 1}
                   onChange={(fields) => updateNestedFields(index, fields)}
@@ -241,7 +242,7 @@ export function SchemaBuilder({
                 disabled={disabled}
                 id={`field-desc-${level}-${index}`}
                 onChange={(e) =>
-                  updateField(index, { description: e.target.value, default: fieldDefault || null })
+                  updateField(index, { description: e.target.value, default: fieldDefault as string | null })
                 }
                 placeholder="Description for the AI"
                 value={field.description || ""}
@@ -251,7 +252,7 @@ export function SchemaBuilder({
             }
              {config.showDefault && <div className="space-y-2 mt-4">
               <Label className="ml-1" htmlFor={`field-default-${level}-${index}`}>
-                Default value (optional)
+                Default value
               </Label>
               <Input
                 disabled={disabled}
@@ -260,7 +261,7 @@ export function SchemaBuilder({
                   updateField(index, { default: e.target.value })
                 }
                 placeholder="default value for the property"
-                value={field.default || fieldDefault || ""}
+                value={field.default || fieldDefault as string | null || ""}
               />
             </div>}
           </div>

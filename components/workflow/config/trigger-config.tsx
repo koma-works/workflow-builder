@@ -101,6 +101,7 @@ export function TriggerConfig({
           <div className="space-y-2">
             <Label>Request Schema (Optional)</Label>
             <SchemaBuilder
+              defaultValues={{}}
               disabled={disabled}
               onChange={(schema) =>
                 onUpdateConfig("webhookSchema", JSON.stringify(schema))

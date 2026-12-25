@@ -1,9 +1,9 @@
 {
-  "name": "workflow-builder",
-  "version": "0.1.0",
+  "name": "@komaworks/workflow-builder",
+  "version": "1.0.0",
   "private": true,
   "license": "Apache-2.0",
-  "description": "Workflow builder",
+  "description": "Multi-tenant workflow builder with connections / plugins. Easily build workflows that can be used in your applications.",
   "scripts": {
     "dev": "pnpm discover-plugins && next dev",
     "build": "tsx scripts/migrate-prod.ts && pnpm discover-plugins && next build",
