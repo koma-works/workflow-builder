@@ -1,6 +1,8 @@
 # Knowledge base
 
 - [Google Chat trigger](./guides/google-chat-trigger.md)
+- [Worklogger prompt](./guides/worklogger-prompt.md)
+- [Oboarding](./guides/Onboarding%20guide%20Workflow%20Builder.md)
 
 ## Workflows
 
