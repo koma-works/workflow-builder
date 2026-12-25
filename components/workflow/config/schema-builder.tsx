@@ -20,23 +20,38 @@ export type SchemaField = {
   itemType?: "string" | "number" | "boolean" | "object";
   fields?: SchemaField[];
   description?: string;
+  default?: string | null;
 };
 
 type SchemaBuilderProps = {
   schema: SchemaField[];
+  defaultValues: Record<string, any>;
   onChange: (schema: SchemaField[]) => void;
   disabled?: boolean;
   level?: number;
+  config?: {
+   showDefault?: boolean;
+   showDescription?: boolean;
+   showType?: boolean;
+   showName?: boolean;
+  };
 };
 
 export function SchemaBuilder({
   schema,
+  defaultValues,
   onChange,
   disabled,
   level = 0,
+  config = {
+    showDefault: false,
+    showDescription: true,
+    showType: true,
+    showName: true,
+  },
 }: SchemaBuilderProps) {
   const addField = () => {
-    onChange([...schema, { id: nanoid(), name: "", type: "string" }]);
+    onChange([...schema, { id: nanoid(), name: "", type: "string", default: defaultValues[schema.find((field) => field.name === "")?.name || ""] || null }]);
   };
 
   const resetDependentFields = (
@@ -86,28 +101,35 @@ export function SchemaBuilder({
   const indentClass = level > 0 ? "ml-4 border-l-2 border-muted pl-4" : "";
 
   return (
-    <div className={`space-y-3 ${indentClass}`}>
+    <div className={`space-y-3 w-full ${indentClass}`}>
       {schema.map((field, index) => {
         const fieldId = field.id || `field-${level}-${index}`;
+        const fieldDefault = defaultValues?.hasOwnProperty(field.name) ? defaultValues[field.name] : null;
         return (
           <div className="space-y-2 rounded-md border p-3" key={fieldId}>
-            <div className="flex gap-2">
-              <div className="flex-1 space-y-2">
+            <div className="flex gap-2 w-full">
+              {config.showName && 
+              <div className="flex-1 space-y-2 w-full">
                 <Label
                   className="ml-1"
                   htmlFor={`field-name-${level}-${index}`}
                 >
                   Property Name
                 </Label>
+                
                 <Input
                   disabled={disabled}
                   id={`field-name-${level}-${index}`}
                   onChange={(e) => updateField(index, { name: e.target.value })}
                   placeholder="propertyName"
                   value={field.name}
+                  className="w-full"
                 />
               </div>
-              <div className="flex-1 space-y-2">
+
+              }
+              
+              {config.showType && <div className="flex-1 space-y-2 w-full">
                 <Label
                   className="ml-1"
                   htmlFor={`field-type-${level}-${index}`}
@@ -116,7 +138,7 @@ export function SchemaBuilder({
                 </Label>
                 <Select
                   disabled={disabled}
-                  onValueChange={(value) =>
+                  onValueChange={(value: SchemaField["type"]) =>
                     updateField(index, {
                       type: value as SchemaField["type"],
                     })
@@ -137,7 +159,7 @@ export function SchemaBuilder({
                     <SelectItem value="object">Object</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
+              </div>}
               <div className="flex items-end">
                 <Button
                   disabled={disabled}
@@ -150,8 +172,9 @@ export function SchemaBuilder({
               </div>
             </div>
 
+      
             {field.type === "array" && (
-              <div className="space-y-2">
+              <div className="space-y-2 w-full">
                 <Label
                   className="ml-1"
                   htmlFor={`field-item-type-${level}-${index}`}
@@ -160,7 +183,7 @@ export function SchemaBuilder({
                 </Label>
                 <Select
                   disabled={disabled}
-                  onValueChange={(value) =>
+                  onValueChange={(value: SchemaField["itemType"]) =>
                     updateField(index, {
                       itemType: value as SchemaField["itemType"],
                     })
@@ -187,6 +210,7 @@ export function SchemaBuilder({
               <div className="mt-2">
                 <Label className="mb-2 block">Object Properties</Label>
                 <SchemaBuilder
+                  defaultValues={fieldDefault || {}}
                   disabled={disabled}
                   level={level + 1}
                   onChange={(fields) => updateNestedFields(index, fields)}
@@ -199,6 +223,8 @@ export function SchemaBuilder({
               <div className="mt-2">
                 <Label className="mb-2 block">Array Item Properties</Label>
                 <SchemaBuilder
+                
+                  defaultValues={fieldDefault || {}}
                   disabled={disabled}
                   level={level + 1}
                   onChange={(fields) => updateNestedFields(index, fields)}
@@ -207,7 +233,7 @@ export function SchemaBuilder({
               </div>
             )}
 
-            <div className="space-y-2">
+            {config.showDescription && <div className="space-y-2 w-full">
               <Label className="ml-1" htmlFor={`field-desc-${level}-${index}`}>
                 Description (optional)
               </Label>
@@ -215,13 +241,30 @@ export function SchemaBuilder({
                 disabled={disabled}
                 id={`field-desc-${level}-${index}`}
                 onChange={(e) =>
-                  updateField(index, { description: e.target.value })
+                  updateField(index, { description: e.target.value, default: fieldDefault || null })
                 }
                 placeholder="Description for the AI"
                 value={field.description || ""}
+                className="w-full"
               />
             </div>
+            }
+             {config.showDefault && <div className="space-y-2 mt-4">
+              <Label className="ml-1" htmlFor={`field-default-${level}-${index}`}>
+                Default value (optional)
+              </Label>
+              <Input
+                disabled={disabled}
+                id={`field-default-${level}-${index}`}
+                onChange={(e) =>
+                  updateField(index, { default: e.target.value })
+                }
+                placeholder="default value for the property"
+                value={field.default || fieldDefault || ""}
+              />
+            </div>}
           </div>
+
         );
       })}
 
