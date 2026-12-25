@@ -7,6 +7,7 @@ import {
   preValidateConditionExpression,
   validateConditionExpression,
 } from "@/lib/condition-validator";
+import { fillProjectFields } from "./project-fields";
 import {
   getActionLabel,
   getStepImporter,
@@ -557,6 +558,10 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
         } else if (triggerInput && Object.keys(triggerInput).length > 0) {
           // Use provided trigger input
           triggerData = { ...triggerData, ...triggerInput };
+        }
+
+        if (triggerType === "Webhook") {
+          triggerData = fillProjectFields(config, triggerData);
         }
 
         // Build context for logging

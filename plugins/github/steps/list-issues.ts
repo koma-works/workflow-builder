@@ -40,8 +40,7 @@ type ListIssuesResult =
   | { success: false; error: string };
 
 export type ListIssuesCoreInput = {
-  owner: string;
-  repo: string;
+  repositoryUrl: string;
   state?: string;
   labels?: string;
   assignee?: string;
@@ -67,6 +66,21 @@ async function stepHandler(
     };
   }
 
+  // A repository URL or "owner/repository"
+  const [, owner, repo] =
+    String(input.repositoryUrl ?? "")
+      .trim()
+      .match(
+        /^(?:https:\/\/github\.com\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i
+      ) ?? [];
+  if (!(owner && repo)) {
+    return {
+      success: false,
+      error:
+        "Repository must be a GitHub URL, for example https://github.com/owner/repo, or owner/repo",
+    };
+  }
+
   try {
     const params = new URLSearchParams();
 
@@ -86,7 +100,7 @@ async function stepHandler(
       params.set("per_page", String(input.perPage));
     }
 
-    const url = `${GITHUB_API_URL}/repos/${input.owner}/${input.repo}/issues${
+    const url = `${GITHUB_API_URL}/repos/${owner}/${repo}/issues${
       params.toString() ? `?${params.toString()}` : ""
     }`;
 

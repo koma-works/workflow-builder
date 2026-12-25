@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { accessibleWorkflowCondition } from "@/lib/db/groups";
 import { workflows } from "@/lib/db/schema";
+import { upgradeNodes } from "@/lib/upgrade-nodes";
 import { generateWorkflowSDKCode } from "@/lib/workflow-codegen-sdk";
 
 export async function GET(
@@ -37,7 +38,7 @@ export async function GET(
     // Generate code
     const code = generateWorkflowSDKCode(
       workflow.name,
-      workflow.nodes,
+      upgradeNodes(workflow.nodes),
       workflow.edges
     );
 

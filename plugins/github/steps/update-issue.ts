@@ -27,8 +27,7 @@ type UpdateIssueResult =
   | { success: false; error: string };
 
 export type UpdateIssueCoreInput = {
-  owner: string;
-  repo: string;
+  repositoryUrl: string;
   issueNumber: string;
   title?: string;
   body?: string;
@@ -61,6 +60,21 @@ async function stepHandler(
       success: false,
       error:
         "GITHUB_TOKEN is not configured. Please add it in Project Integrations.",
+    };
+  }
+
+  // A repository URL or "owner/repository"
+  const [, owner, repo] =
+    String(input.repositoryUrl ?? "")
+      .trim()
+      .match(
+        /^(?:https:\/\/github\.com\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i
+      ) ?? [];
+  if (!(owner && repo)) {
+    return {
+      success: false,
+      error:
+        "Repository must be a GitHub URL, for example https://github.com/owner/repo, or owner/repo",
     };
   }
 
@@ -105,7 +119,7 @@ async function stepHandler(
     }
 
     const response = await fetch(
-      `${GITHUB_API_URL}/repos/${input.owner}/${input.repo}/issues/${issueNum}`,
+      `${GITHUB_API_URL}/repos/${owner}/${repo}/issues/${issueNum}`,
       {
         method: "PATCH",
         headers: {

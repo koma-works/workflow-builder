@@ -11,6 +11,7 @@ import {
   getNodeReferences,
   markSingleNodeRun,
 } from "@/lib/single-node-run";
+import { upgradeNodes } from "@/lib/upgrade-nodes";
 import {
   executeWorkflow,
   type WorkflowExecutionInput,
@@ -153,7 +154,7 @@ export async function POST(
     const body = isRecord(parsedBody) ? parsedBody : {};
 
     let plan: RunPlan = {
-      nodes: workflow.nodes as WorkflowNode[],
+      nodes: upgradeNodes(workflow.nodes as WorkflowNode[]),
       edges: workflow.edges as WorkflowEdge[],
       triggerInput: isRecord(body.input) ? body.input : {},
     };

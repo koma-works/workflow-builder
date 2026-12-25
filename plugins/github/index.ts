@@ -49,19 +49,11 @@ const githubPlugin: IntegrationPlugin = {
       ],
       configFields: [
         {
-          key: "owner",
-          label: "Repository Owner",
+          key: "repositoryUrl",
+          label: "Repository URL",
           type: "template-input",
-          placeholder: "octocat or {{NodeName.owner}}",
-          example: "octocat",
-          required: true,
-        },
-        {
-          key: "repo",
-          label: "Repository Name",
-          type: "template-input",
-          placeholder: "hello-world or {{NodeName.repo}}",
-          example: "hello-world",
+          placeholder: "https://github.com/owner/repo or owner/repo",
+          example: "https://github.com/octocat/hello-world",
           required: true,
         },
         {
@@ -110,19 +102,11 @@ const githubPlugin: IntegrationPlugin = {
       ],
       configFields: [
         {
-          key: "owner",
-          label: "Repository Owner",
+          key: "repositoryUrl",
+          label: "Repository URL",
           type: "template-input",
-          placeholder: "octocat or {{NodeName.owner}}",
-          example: "octocat",
-          required: true,
-        },
-        {
-          key: "repo",
-          label: "Repository Name",
-          type: "template-input",
-          placeholder: "hello-world or {{NodeName.repo}}",
-          example: "hello-world",
+          placeholder: "https://github.com/owner/repo or owner/repo",
+          example: "https://github.com/octocat/hello-world",
           required: true,
         },
         {
@@ -181,19 +165,11 @@ const githubPlugin: IntegrationPlugin = {
       ],
       configFields: [
         {
-          key: "owner",
-          label: "Repository Owner",
+          key: "repositoryUrl",
+          label: "Repository URL",
           type: "template-input",
-          placeholder: "octocat or {{NodeName.owner}}",
-          example: "octocat",
-          required: true,
-        },
-        {
-          key: "repo",
-          label: "Repository Name",
-          type: "template-input",
-          placeholder: "hello-world or {{NodeName.repo}}",
-          example: "hello-world",
+          placeholder: "https://github.com/owner/repo or owner/repo",
+          example: "https://github.com/octocat/hello-world",
           required: true,
         },
         {
@@ -222,19 +198,11 @@ const githubPlugin: IntegrationPlugin = {
       ],
       configFields: [
         {
-          key: "owner",
-          label: "Repository Owner",
+          key: "repositoryUrl",
+          label: "Repository URL",
           type: "template-input",
-          placeholder: "octocat or {{NodeName.owner}}",
-          example: "octocat",
-          required: true,
-        },
-        {
-          key: "repo",
-          label: "Repository Name",
-          type: "template-input",
-          placeholder: "hello-world or {{NodeName.repo}}",
-          example: "hello-world",
+          placeholder: "https://github.com/owner/repo or owner/repo",
+          example: "https://github.com/octocat/hello-world",
           required: true,
         },
         {

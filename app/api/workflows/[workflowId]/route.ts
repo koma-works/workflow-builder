@@ -9,6 +9,7 @@ import {
 } from "@/lib/db/groups";
 import { validateWorkflowIntegrations } from "@/lib/db/integrations";
 import { groupMembers, workflowGroups, workflows } from "@/lib/db/schema";
+import { upgradeNodes } from "@/lib/upgrade-nodes";
 
 // Helper to strip sensitive data from nodes for public viewing
 function sanitizeNodesForPublicView(
@@ -77,7 +78,7 @@ export async function GET(
     const responseData = {
       ...workflow,
       nodes: canEdit
-        ? workflow.nodes
+        ? upgradeNodes(workflow.nodes)
         : sanitizeNodesForPublicView(
             workflow.nodes as Record<string, unknown>[]
           ),

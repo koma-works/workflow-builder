@@ -27,8 +27,7 @@ type CreateIssueResult =
   | { success: false; error: string };
 
 export type CreateIssueCoreInput = {
-  owner: string;
-  repo: string;
+  repositoryUrl: string;
   title: string;
   body?: string;
   labels?: string;
@@ -62,6 +61,21 @@ async function stepHandler(
     };
   }
 
+  // A repository URL or "owner/repository"
+  const [, owner, repo] =
+    String(input.repositoryUrl ?? "")
+      .trim()
+      .match(
+        /^(?:https:\/\/github\.com\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i
+      ) ?? [];
+  if (!(owner && repo)) {
+    return {
+      success: false,
+      error:
+        "Repository must be a GitHub URL, for example https://github.com/owner/repo, or owner/repo",
+    };
+  }
+
   try {
     const body: Record<string, unknown> = {
       title: input.title,
@@ -82,7 +96,7 @@ async function stepHandler(
     }
 
     const response = await fetch(
-      `${GITHUB_API_URL}/repos/${input.owner}/${input.repo}/issues`,
+      `${GITHUB_API_URL}/repos/${owner}/${repo}/issues`,
       {
         method: "POST",
         headers: {

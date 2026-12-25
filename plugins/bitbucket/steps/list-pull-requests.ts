@@ -31,7 +31,7 @@ type ListPullRequestsResult =
 
 export type ListPullRequestsCoreInput = {
   workspace?: string;
-  repoSlug: string;
+  repositoryUrl: string;
   state?: string;
   pageLen?: number | string;
 };
@@ -87,16 +87,54 @@ async function stepHandler(
 
   const defaultWorkspace =
     input.workspace?.trim() || credentials.BITBUCKET_WORKSPACE || "";
-  // One repository, or several separated by commas or new lines. An entry can
-  // name its own workspace as "workspace/repository".
+  // One repository, or several separated by commas or new lines, or the JSON
+  // list of a "repositories" field. Each one is a URL, "workspace/repository"
+  // or just the repository's name.
+  const readEntries = (value: string): string[] => {
+    if (!value.startsWith("[")) {
+      return value.split(/[\s,]+/);
+    }
+    const items = JSON.parse(value) as Array<string | Record<string, unknown>>;
+    return items.map((item) =>
+      typeof item === "string"
+        ? item
+        : String(
+            item.repository_url ??
+              item.repositoryUrl ??
+              item.url ??
+              item.fullName ??
+              item.repository ??
+              item.name ??
+              ""
+          )
+    );
+  };
+  let entries: string[];
+  try {
+    entries = readEntries(String(input.repositoryUrl ?? "").trim());
+  } catch {
+    return {
+      success: false,
+      error: { message: "Repositories is not a valid JSON list" },
+    };
+  }
   const repositories = [
     ...new Set(
-      String(input.repoSlug ?? "")
-        .split(/[\s,]+/)
+      entries
+        .map((entry) => entry.trim())
         .filter(Boolean)
         .map((entry) => {
-          const [first, second] = entry.split("/");
-          return second ? `${first}/${second}` : `${defaultWorkspace}/${first}`;
+          const path = entry.replace(
+            /^(?:https:\/\/)?(?:[^/@]+@)?bitbucket\.org\//i,
+            ""
+          );
+          // A URL of another host is kept, and reported as failed below
+          if (path.includes("://")) {
+            return path;
+          }
+          const [first, second] = path.split("/");
+          const slug = (second || first).replace(/\.git$/, "");
+          return `${second ? first : defaultWorkspace}/${slug}`;
         })
     ),
   ];
@@ -142,6 +180,13 @@ async function stepHandler(
       items: PullRequest[];
       error?: string;
     }> => {
+      if (repository.includes("://")) {
+        return {
+          repository,
+          items: [],
+          error: "Not a Bitbucket Cloud repository",
+        };
+      }
       try {
         const response = await fetch(
           `https://api.bitbucket.org/2.0/repositories/${repository.split("/").map(encodeURIComponent).join("/")}/pullrequests?${params.toString()}`,

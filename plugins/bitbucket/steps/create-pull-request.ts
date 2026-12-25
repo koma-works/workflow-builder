@@ -26,10 +26,10 @@ type CreatePullRequestResult =
 
 export type CreatePullRequestCoreInput = {
   workspace?: string;
-  repoSlug: string;
+  repositoryUrl: string;
   title: string;
   sourceBranch: string;
-  destinationBranch?: string;
+  baseBranch?: string;
   description?: string;
   reviewers?: string;
   closeSourceBranch?: string;
@@ -83,7 +83,24 @@ async function stepHandler(
     };
   }
 
-  const workspace = input.workspace || credentials.BITBUCKET_WORKSPACE;
+  // A repository URL, "workspace/repository" or just the repository's name
+  const [first, second] = String(input.repositoryUrl ?? "")
+    .trim()
+    .replace(/^(?:https:\/\/)?(?:[^/@]+@)?bitbucket\.org\//i, "")
+    .split("/");
+  const repoSlug = (second || first).replace(/\.git$/, "");
+  if (!repoSlug || /[:?#]/.test(first)) {
+    return {
+      success: false,
+      error: {
+        message:
+          "Repository must be a Bitbucket Cloud URL, for example https://bitbucket.org/workspace/repository, or a repository name",
+      },
+    };
+  }
+  const workspace = second
+    ? first
+    : input.workspace || credentials.BITBUCKET_WORKSPACE;
   if (!workspace) {
     return {
       success: false,
@@ -97,7 +114,7 @@ async function stepHandler(
   const authorization = credentials.BITBUCKET_EMAIL
     ? `Basic ${btoa(`${credentials.BITBUCKET_EMAIL}:${token}`)}`
     : `Bearer ${token}`;
-  const repoUrl = `https://api.bitbucket.org/2.0/repositories/${encodeURIComponent(workspace)}/${encodeURIComponent(input.repoSlug)}`;
+  const repoUrl = `https://api.bitbucket.org/2.0/repositories/${encodeURIComponent(workspace)}/${encodeURIComponent(repoSlug)}`;
 
   const readError = async (response: Response) => {
     const errorData = (await response.json().catch(() => ({}))) as {
@@ -123,9 +140,9 @@ async function stepHandler(
       reviewers,
     };
 
-    // Without a destination Bitbucket uses the repository's main branch
-    if (input.destinationBranch) {
-      payload.destination = { branch: { name: input.destinationBranch } };
+    // Without a base branch Bitbucket uses the repository's main branch
+    if (input.baseBranch) {
+      payload.destination = { branch: { name: input.baseBranch } };
     }
 
     const response = await fetch(`${repoUrl}/pullrequests`, {

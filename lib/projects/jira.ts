@@ -5,9 +5,9 @@ import type { Project, ProjectTickets } from "@/lib/projects-shared";
 import { searchJiraIssuesStep } from "@/plugins/jira/steps/search-jira-issues";
 import { ProjectError } from "./project-error";
 
-const PAGE_SIZE = 100;
-const MAX_PROJECTS = 1000;
-const MAX_TICKETS = 100;
+const PAGE_SIZE = 10;
+const MAX_PROJECTS = 20;
+const MAX_TICKETS = 50;
 
 const TRAILING_SLASHES = /\/+$/;
 const TICKET_NUMBER = /^\d+$/;
@@ -100,7 +100,7 @@ export async function listJiraProjects(
       startAt: String(projects.length),
       maxResults: String(PAGE_SIZE),
       orderBy: "name",
-      expand: "lead",
+      expand: "lead, comments",
     });
     // Each page starts where the one before ended
     const page = await jiraGet<{ values: JiraProject[]; isLast?: boolean }>(

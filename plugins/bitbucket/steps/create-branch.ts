@@ -14,9 +14,9 @@ type CreateBranchResult =
 
 export type CreateBranchCoreInput = {
   workspace?: string;
-  repoSlug: string;
+  repositoryUrl: string;
   name: string;
-  target: string;
+  baseBranch: string;
 };
 
 export type CreateBranchInput = StepInput &
@@ -39,7 +39,24 @@ async function stepHandler(
     };
   }
 
-  const workspace = input.workspace || credentials.BITBUCKET_WORKSPACE;
+  // A repository URL, "workspace/repository" or just the repository's name
+  const [first, second] = String(input.repositoryUrl ?? "")
+    .trim()
+    .replace(/^(?:https:\/\/)?(?:[^/@]+@)?bitbucket\.org\//i, "")
+    .split("/");
+  const repoSlug = (second || first).replace(/\.git$/, "");
+  if (!repoSlug || /[:?#]/.test(first)) {
+    return {
+      success: false,
+      error: {
+        message:
+          "Repository must be a Bitbucket Cloud URL, for example https://bitbucket.org/workspace/repository, or a repository name",
+      },
+    };
+  }
+  const workspace = second
+    ? first
+    : input.workspace || credentials.BITBUCKET_WORKSPACE;
   if (!workspace) {
     return {
       success: false,
@@ -53,7 +70,7 @@ async function stepHandler(
   const authorization = credentials.BITBUCKET_EMAIL
     ? `Basic ${btoa(`${credentials.BITBUCKET_EMAIL}:${token}`)}`
     : `Bearer ${token}`;
-  const repoUrl = `https://api.bitbucket.org/2.0/repositories/${encodeURIComponent(workspace)}/${encodeURIComponent(input.repoSlug)}`;
+  const repoUrl = `https://api.bitbucket.org/2.0/repositories/${encodeURIComponent(workspace)}/${encodeURIComponent(repoSlug)}`;
 
   const readError = async (response: Response) => {
     const errorData = (await response.json().catch(() => ({}))) as {
@@ -63,9 +80,9 @@ async function stepHandler(
   };
 
   try {
-    // Resolve the target (branch name, tag or hash) to a commit hash
+    // Resolve the base (branch name, tag or hash) to a commit hash
     const commitResponse = await fetch(
-      `${repoUrl}/commit/${encodeURIComponent(input.target)}`,
+      `${repoUrl}/commit/${encodeURIComponent(input.baseBranch)}`,
       {
         method: "GET",
         headers: { Accept: "application/json", Authorization: authorization },
@@ -75,7 +92,7 @@ async function stepHandler(
       return {
         success: false,
         error: {
-          message: `Could not resolve target "${input.target}": ${await readError(commitResponse)}`,
+          message: `Could not find base branch or commit "${input.baseBranch}": ${await readError(commitResponse)}`,
         },
       };
     }

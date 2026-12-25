@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { accessibleWorkflowCondition } from "@/lib/db/groups";
 import { workflows } from "@/lib/db/schema";
+import { upgradeNodes } from "@/lib/upgrade-nodes";
 import { generateWorkflowModule } from "@/lib/workflow-codegen";
 import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow-store";
 import { getAllEnvVars, getDependenciesForActions } from "@/plugins";
@@ -251,7 +252,7 @@ export async function GET(
     // Generate workflow-specific files
     const workflowFiles = generateWorkflowFiles({
       name: workflow.name,
-      nodes: workflow.nodes as WorkflowNode[],
+      nodes: upgradeNodes(workflow.nodes as WorkflowNode[]),
       edges: workflow.edges as WorkflowEdge[],
     });
 

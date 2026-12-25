@@ -230,6 +230,8 @@ const aiGatewayPlugin: IntegrationPlugin = {
         },
         { field: "repository", description: "Repository as owner/name" },
         { field: "branch", description: "Branch that was read" },
+        { field: "repositoryUrl", description: "Repository URL" },
+        { field: "baseBranch", description: "Same as branch" },
         { field: "commit", description: "Commit that was read" },
         { field: "model", description: "Model that wrote the document" },
       ],
@@ -244,8 +246,8 @@ const aiGatewayPlugin: IntegrationPlugin = {
           required: true,
         },
         {
-          key: "exploreBranch",
-          label: "Branch to Read",
+          key: "baseBranch",
+          label: "Base Branch",
           type: "template-input",
           placeholder: "Leave empty for the default branch",
           example: "",
@@ -348,7 +350,7 @@ const aiGatewayPlugin: IntegrationPlugin = {
         },
         {
           key: "baseBranch",
-          label: "Branch to Read",
+          label: "Base Branch",
           type: "template-input",
           placeholder: "main",
           defaultValue: "main",

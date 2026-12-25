@@ -186,6 +186,7 @@ NODE POSITIONING RULES:
 Trigger types:
 - Manual: {"triggerType": "Manual"}
 - Webhook: {"triggerType": "Webhook", "webhookPath": "/webhooks/name", ...}
+  When the workflow works on a project, repository or ticket, list its inputs in "webhookSchema", a JSON string such as "[{\\"name\\":\\"repository_url\\",\\"type\\":\\"string\\"}]", and use exactly these names: project_key, repository_url, base_branch, repositories (type "array"), ticket_id, ticket_title, ticket_description, ticket_url
 - Schedule: {"triggerType": "Schedule", "scheduleCron": "0 9 * * *", ...}
 
 System action types (built-in):

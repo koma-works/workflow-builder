@@ -1,6 +1,7 @@
 "use client";
 
 import { Play } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -30,31 +31,42 @@ import type {
   Ticket,
   TicketRun,
 } from "@/lib/projects-shared";
+import { getErrorMessage } from "@/lib/utils";
 import {
   buildPayload,
   getInitialValues,
-  getTicketValues,
+  getLaunchValues,
   getWebhookFields,
   hasWebhookTrigger,
   isRepositoryField,
+  needsTicket,
+  usesOneRepository,
   type WebhookField,
 } from "@/lib/ticket-launch";
-import { getErrorMessage } from "@/lib/utils";
 import { LoadState } from "./load-state";
 
 type StartWorkflowDialogProps = {
   project: Project;
-  ticket: Ticket;
+  /** Left out to start a workflow for the whole project */
+  ticket?: Ticket;
   repositories: ProjectRepositoryInfo[];
   /** Set when a workflow is already running for this ticket */
-  activeRun: TicketRun | undefined;
+  activeRun?: TicketRun;
   onClose: () => void;
-  onStarted: () => void;
+  onStarted?: () => void;
 };
 
-async function loadWebhookWorkflows(): Promise<SavedWorkflow[]> {
-  const workflows = await api.workflow.getAll();
-  return workflows.filter(({ nodes }) => hasWebhookTrigger(nodes));
+/** For a ticket, the workflows made for tickets come first */
+async function loadWebhookWorkflows(
+  hasTicket: boolean
+): Promise<SavedWorkflow[]> {
+  const workflows = (await api.workflow.getAll()).filter(({ nodes }) =>
+    hasWebhookTrigger(nodes)
+  );
+  const others = workflows.filter(({ nodes }) => !needsTicket(nodes));
+  return hasTicket
+    ? [...workflows.filter(({ nodes }) => needsTicket(nodes)), ...others]
+    : others;
 }
 
 function FieldInput({
@@ -101,17 +113,23 @@ function StartWorkflowForm({
   onClose,
   onStarted,
 }: StartWorkflowDialogProps & { workflows: SavedWorkflow[] }) {
+  const router = useRouter();
   const [workflow, setWorkflow] = useState(workflows[0]);
   const [repository, setRepository] = useState<
     ProjectRepositoryInfo | undefined
   >(repositories[0]);
-  // What the user typed. Everything else follows the ticket and repository
+  // What the user typed. Everything else follows the project
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [isStarting, setIsStarting] = useState(false);
 
   const fields = getWebhookFields(workflow.nodes);
-  const ticketValues = getTicketValues(ticket, project.key, repository);
-  const values = { ...getInitialValues(fields, ticketValues), ...edits };
+  const launchValues = getLaunchValues({
+    project,
+    repositories,
+    repository,
+    ticket,
+  });
+  const values = { ...getInitialValues(fields, launchValues), ...edits };
 
   const start = async (event: FormEvent) => {
     event.preventDefault();
@@ -119,10 +137,18 @@ function StartWorkflowForm({
     try {
       await api.workflow.execute(
         workflow.id,
-        buildPayload(fields, values, ticketValues)
+        buildPayload(fields, values, launchValues)
       );
-      toast.success(`Started ${workflow.name} for ${ticket.key}`);
-      onStarted();
+      toast.success(
+        `Started ${workflow.name} for ${ticket?.key ?? project.name}`,
+        {
+          action: {
+            label: "Open workflow",
+            onClick: () => router.push(`/workflows/${workflow.id}`),
+          },
+        }
+      );
+      onStarted?.();
       onClose();
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -158,7 +184,7 @@ function StartWorkflowForm({
           </SelectContent>
         </Select>
       </div>
-      {repositories.length > 0 && (
+      {repositories.length > 0 && usesOneRepository(fields) && (
         <div className="space-y-2">
           <Label htmlFor="repository">Repository</Label>
           <Select
@@ -199,7 +225,7 @@ function StartWorkflowForm({
         <p className="text-muted-foreground text-sm">
           This workflow has no request schema. It receives{" "}
           <span className="font-mono">
-            {Object.keys(ticketValues).join(", ")}
+            {Object.keys(launchValues).join(", ")}
           </span>
           .
         </p>
@@ -218,8 +244,10 @@ function StartWorkflowForm({
 }
 
 export function StartWorkflowDialog(props: StartWorkflowDialogProps) {
-  const { ticket, onClose } = props;
-  const { data, error, isLoading, reload } = useLoad("", loadWebhookWorkflows);
+  const { project, ticket, onClose } = props;
+  const { data, error, isLoading, reload } = useLoad("", () =>
+    loadWebhookWorkflows(ticket !== undefined)
+  );
 
   const renderContent = () => {
     if (!data) {
@@ -228,8 +256,10 @@ export function StartWorkflowDialog(props: StartWorkflowDialogProps) {
     if (data.length === 0) {
       return (
         <p className="py-6 text-sm">
-          None of your workflows has a webhook trigger. Open a workflow, select
-          its trigger and set the type to Webhook.
+          {ticket
+            ? "None of your workflows has a webhook trigger."
+            : "None of your workflows has a webhook trigger and works without a ticket."}{" "}
+          Open a workflow, select its trigger and set the type to Webhook.
         </p>
       );
     }
@@ -240,8 +270,13 @@ export function StartWorkflowDialog(props: StartWorkflowDialogProps) {
     <Dialog onOpenChange={(isOpen) => !isOpen && onClose()} open>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Start a workflow for {ticket.key}</DialogTitle>
-          <DialogDescription>{ticket.summary}</DialogDescription>
+          <DialogTitle>
+            Start a workflow for {ticket?.key ?? project.name}
+          </DialogTitle>
+          <DialogDescription>
+            {ticket?.summary ??
+              "It receives the project key and the linked repositories."}
+          </DialogDescription>
         </DialogHeader>
         {renderContent()}
       </DialogContent>

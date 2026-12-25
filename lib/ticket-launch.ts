@@ -1,58 +1,50 @@
 /**
- * Starting a webhook workflow from a ticket: which workflows can be started,
- * and what they receive.
+ * Starting a webhook workflow from a project page, for one ticket or for the
+ * whole project: which workflows can be started, and what they receive.
  */
-import type { ProjectRepositoryInfo, Ticket } from "./projects-shared";
+import {
+  getProjectField,
+  type ProjectField,
+  parseWebhookSchema,
+} from "./project-fields";
+import type { Project, ProjectRepositoryInfo, Ticket } from "./projects-shared";
 import type { WorkflowNode } from "./workflow-store";
 
 export type WebhookField = {
   name: string;
   type: string;
   description?: string;
+  /** For a list: the type of its items, and the fields of object items */
+  itemType?: string;
+  fields?: WebhookField[];
 };
 
-const TICKET_FIELDS = [
-  "ticket_id",
-  "ticket_title",
-  "ticket_description",
-  "ticket_url",
-  "project_key",
-  "repository_url",
-  "base_branch",
-] as const;
+/** What the page knows. Ticket values are missing when no ticket was chosen */
+export type LaunchValues = Partial<
+  Record<Exclude<ProjectField, "repositories">, string>
+> & { repositories: ProjectRepositoryInfo[] };
 
-type TicketField = (typeof TICKET_FIELDS)[number];
-
-// Other names a workflow may use for the same value, without case or symbols
-const FIELD_NAMES: Record<TicketField, string[]> = {
-  ticket_id: [
-    "ticketid",
-    "ticketkey",
-    "ticket",
-    "issueid",
-    "issuekey",
-    "issue",
-    "jiraid",
-    "jirakey",
-    "key",
-  ],
-  ticket_title: ["tickettitle", "ticketsummary", "title", "summary"],
-  ticket_description: ["ticketdescription", "description"],
-  ticket_url: ["ticketurl", "issueurl", "jiraurl"],
-  project_key: ["projectkey", "project"],
-  repository_url: ["repositoryurl", "repourl", "repository", "repo", "giturl"],
-  base_branch: ["basebranch", "branch", "targetbranch"],
-};
-
-const SYMBOLS = /[^a-z0-9]/g;
-
-function getTicketField(name: string): TicketField | undefined {
-  const plain = name.toLowerCase().replace(SYMBOLS, "");
-  return TICKET_FIELDS.find((field) => FIELD_NAMES[field].includes(plain));
+/** Whether the workflow can't do anything without this field */
+export function isRepositoryField({ name }: WebhookField): boolean {
+  const field = getProjectField(name);
+  return field === "repository_url" || field === "repositories";
 }
 
-export function isRepositoryField({ name }: WebhookField): boolean {
-  return getTicketField(name) === "repository_url";
+/** Whether the workflow works on one repository, which the user picks */
+export function usesOneRepository(fields: WebhookField[]): boolean {
+  return (
+    fields.length === 0 ||
+    fields.some(({ name }) => {
+      const field = getProjectField(name);
+      return field === "repository_url" || field === "base_branch";
+    })
+  );
+}
+
+export function needsTicket(nodes: WorkflowNode[]): boolean {
+  return getWebhookFields(nodes).some(
+    ({ name }) => getProjectField(name) === "ticket_id"
+  );
 }
 
 function getTrigger(nodes: WorkflowNode[]): WorkflowNode | undefined {
@@ -65,44 +57,79 @@ export function hasWebhookTrigger(nodes: WorkflowNode[]): boolean {
 
 /** The fields in the request schema of the workflow's webhook trigger */
 export function getWebhookFields(nodes: WorkflowNode[]): WebhookField[] {
-  const schema = getTrigger(nodes)?.data.config?.webhookSchema;
-  if (typeof schema !== "string" || !schema) {
-    return [];
-  }
-  try {
-    const fields: unknown = JSON.parse(schema);
-    return Array.isArray(fields) ? fields.filter((field) => field?.name) : [];
-  } catch {
-    return [];
-  }
+  return parseWebhookSchema<WebhookField>(getTrigger(nodes)?.data.config);
 }
 
-export function getTicketValues(
-  ticket: Ticket,
-  projectKey: string,
-  repository: ProjectRepositoryInfo | undefined
-): Record<TicketField, string> {
+export function getLaunchValues({
+  project,
+  repositories,
+  repository,
+  ticket,
+}: {
+  project: Project;
+  repositories: ProjectRepositoryInfo[];
+  repository: ProjectRepositoryInfo | undefined;
+  ticket: Ticket | undefined;
+}): LaunchValues {
   return {
-    ticket_id: ticket.key,
-    ticket_title: ticket.summary,
-    ticket_description: ticket.description,
-    ticket_url: ticket.url,
-    project_key: projectKey,
+    ...(ticket && {
+      ticket_id: ticket.key,
+      ticket_title: ticket.summary,
+      ticket_description: ticket.description,
+      ticket_url: ticket.url,
+    }),
+    project_key: project.key,
     repository_url: repository?.url ?? "",
     base_branch: repository?.defaultBranch ?? "",
+    repositories,
   };
+}
+
+/** The repositories as the field describes them: URLs, or objects */
+function getRepositoryItems(
+  repositories: ProjectRepositoryInfo[],
+  { itemType, fields }: Partial<WebhookField> = {}
+): unknown[] {
+  if (itemType === "string") {
+    return repositories.map(({ url }) => url);
+  }
+  return repositories.map(({ url, fullName, defaultBranch }) => {
+    const item = { repository_url: url, base_branch: defaultBranch ?? "" };
+    if (!fields?.length) {
+      return item;
+    }
+    return Object.fromEntries(
+      fields.map(({ name }) => {
+        const field = getProjectField(name);
+        if (field === "repository_url" || field === "base_branch") {
+          return [name, item[field]];
+        }
+        return [name, name === "name" ? fullName : ""];
+      })
+    );
+  });
+}
+
+function getInitialValue(field: WebhookField, values: LaunchValues): string {
+  const projectField = getProjectField(field.name);
+  if (projectField !== "repositories") {
+    return (projectField && values[projectField]) ?? "";
+  }
+  if (values.repositories.length === 0) {
+    return "";
+  }
+  return field.type === "string"
+    ? values.repositories.map(({ url }) => url).join(", ")
+    : JSON.stringify(getRepositoryItems(values.repositories, field), null, 2);
 }
 
 /** What the workflow's fields start with, by field name */
 export function getInitialValues(
   fields: WebhookField[],
-  ticketValues: Record<TicketField, string>
+  values: LaunchValues
 ): Record<string, string> {
   return Object.fromEntries(
-    fields.map(({ name }) => {
-      const ticketField = getTicketField(name);
-      return [name, ticketField ? ticketValues[ticketField] : ""];
-    })
+    fields.map((field) => [field.name, getInitialValue(field, values)])
   );
 }
 
@@ -118,15 +145,18 @@ function parseValue({ name, type }: WebhookField, value: string): unknown {
 }
 
 /**
- * The webhook payload. It always has the ticket values under their own names,
+ * The webhook payload. It always has the page's values under their own names,
  * and the workflow's fields on top. Empty fields that aren't text are left out.
  */
 export function buildPayload(
   fields: WebhookField[],
   values: Record<string, string>,
-  ticketValues: Record<TicketField, string>
+  launchValues: LaunchValues
 ): Record<string, unknown> {
-  const payload: Record<string, unknown> = { ...ticketValues };
+  const payload: Record<string, unknown> = {
+    ...launchValues,
+    repositories: getRepositoryItems(launchValues.repositories),
+  };
   for (const field of fields) {
     const value = values[field.name] ?? "";
     if (value || field.type === "string") {
@@ -134,6 +164,8 @@ export function buildPayload(
     }
   }
   // Runs are matched to their ticket by this value
-  payload.ticket_id = ticketValues.ticket_id;
+  if (launchValues.ticket_id) {
+    payload.ticket_id = launchValues.ticket_id;
+  }
   return payload;
 }

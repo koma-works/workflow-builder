@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { getWorkflowGroupIds } from "@/lib/db/groups";
 import { validateWorkflowIntegrations } from "@/lib/db/integrations";
 import { apiKeys, workflowExecutions, workflows } from "@/lib/db/schema";
+import { upgradeNodes } from "@/lib/upgrade-nodes";
 import { executeWorkflow } from "@/lib/workflow-executor.workflow";
 import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow-store";
 
@@ -203,7 +204,7 @@ export async function POST(
     executeWorkflowBackground(
       execution.id,
       workflowId,
-      workflow.nodes as WorkflowNode[],
+      upgradeNodes(workflow.nodes as WorkflowNode[]),
       workflow.edges as WorkflowEdge[],
       body
     );

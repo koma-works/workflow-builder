@@ -220,7 +220,7 @@ async function listBitbucketPullRequests(
 ): Promise<PullRequest[]> {
   const result = await listPullRequestsStep({
     integrationId,
-    repoSlug: fullName,
+    repositoryUrl: fullName,
     state: state === "open" ? "OPEN" : "ALL",
     pageLen: PAGE_SIZE,
   });

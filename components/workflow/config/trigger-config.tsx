@@ -1,6 +1,7 @@
 "use client";
 
-import { Clock, Copy, Play, Webhook } from "lucide-react";
+import { Clock, Copy, Play, Plus, Webhook } from "lucide-react";
+import { nanoid } from "nanoid";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/ui/code-editor";
@@ -14,7 +15,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TimezoneSelect } from "@/components/ui/timezone-select";
+import { getProjectField } from "@/lib/project-fields";
 import { SchemaBuilder, type SchemaField } from "./schema-builder";
+
+const PROJECT_FIELDS = ["project_key", "repository_url", "base_branch"];
 
 type TriggerConfigProps = {
   config: Record<string, unknown>;
@@ -32,6 +36,16 @@ export function TriggerConfig({
   const webhookUrl = workflowId
     ? `${typeof window !== "undefined" ? window.location.origin : ""}/api/workflows/${workflowId}/webhook`
     : "";
+
+  const schema: SchemaField[] = config?.webhookSchema
+    ? JSON.parse(config.webhookSchema as string)
+    : [];
+  const updateSchema = (fields: SchemaField[]) =>
+    onUpdateConfig("webhookSchema", JSON.stringify(fields));
+  // A field with another name for the same value counts as present
+  const missingProjectFields = PROJECT_FIELDS.filter(
+    (name) => !schema.some((field) => getProjectField(field.name) === name)
+  );
 
   const handleCopyWebhookUrl = () => {
     if (webhookUrl) {
@@ -103,20 +117,35 @@ export function TriggerConfig({
             <SchemaBuilder
               defaultValues={{}}
               disabled={disabled}
-              onChange={(schema) =>
-                onUpdateConfig("webhookSchema", JSON.stringify(schema))
-              }
-              schema={
-                config?.webhookSchema
-                  ? (JSON.parse(
-                      config.webhookSchema as string
-                    ) as SchemaField[])
-                  : []
-              }
+              onChange={updateSchema}
+              schema={schema}
             />
             <p className="text-muted-foreground text-xs">
               Define the expected structure of the incoming webhook payload.
+              Project pages fill in project_key, repository_url, base_branch,
+              repositories and ticket_id when they start this workflow.
             </p>
+            {missingProjectFields.length > 0 && (
+              <Button
+                disabled={disabled}
+                onClick={() =>
+                  updateSchema([
+                    ...schema,
+                    ...missingProjectFields.map((name) => ({
+                      id: nanoid(),
+                      name,
+                      type: "string" as const,
+                    })),
+                  ])
+                }
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                <Plus />
+                Add project fields
+              </Button>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="webhookMockRequest">Mock Request (Optional)</Label>

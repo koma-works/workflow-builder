@@ -103,7 +103,7 @@ function SignedIn() {
         </section>
         <GroupList activeGroupId={activeGroupId} groups={groups} />
 
-        <section aria-labelledby="workflows-heading" className="flex flex-col col-span-full ">
+        <section aria-labelledby="workflows-heading" className="flex flex-col col-span-full absolute bottom-32 left-0 right-0 mx-auto max-w-6xl px-4 sm:px-6 bottom-0 ">
           
           <div className="flex flex-nowrap gap-4 overflow-x-auto">
             {getSortedIntegrationTypes().map((plugin: IntegrationType) => (

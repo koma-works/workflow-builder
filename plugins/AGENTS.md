@@ -373,6 +373,17 @@ This reduces supply chain attack surface by avoiding transitive dependencies.
 - Icon component = `[PluginName]Icon` (PascalCase): `MyServiceIcon`
 - Env vars = `[PLUGIN_NAME]_[FIELD]` (SCREAMING_SNAKE_CASE): `MY_SERVICE_API_KEY`
 
+Use the same key for the same value in every action, so a reference to a project page's webhook fields fits everywhere:
+
+| Value | Action setting | Webhook field |
+| --- | --- | --- |
+| Jira project key | `projectKey` | `project_key` |
+| Repository, as a URL | `repositoryUrl` | `repository_url` |
+| Branch the work starts from | `baseBranch` | `base_branch` |
+| All repositories of a project | `repositoryUrl` that accepts a list | `repositories` |
+
+If you rename a setting, add the old key to `LEGACY_CONFIG_KEYS` in `plugins/legacy-mappings.ts`, so saved workflows keep working.
+
 ### Step Function Requirements
 
 1. Must include `"use step";` directive at the start of the entry point function

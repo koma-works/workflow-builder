@@ -18,6 +18,8 @@ type ListRepositoriesResult =
           isPrivate: boolean;
           mainBranch?: string;
           url: string;
+          repositoryUrl: string;
+          baseBranch?: string;
           updatedOn: string;
         }>;
         count: number;
@@ -116,6 +118,9 @@ async function stepHandler(
       isPrivate: repo.is_private,
       mainBranch: repo.mainbranch?.name,
       url: repo.links.html.href,
+      // The names that other actions use for these values
+      repositoryUrl: repo.links.html.href,
+      baseBranch: repo.mainbranch?.name,
       updatedOn: repo.updated_on,
     }));
 

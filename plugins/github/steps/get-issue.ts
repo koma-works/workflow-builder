@@ -43,8 +43,7 @@ type GetIssueResult =
   | { success: false; error: string };
 
 export type GetIssueCoreInput = {
-  owner: string;
-  repo: string;
+  repositoryUrl: string;
   issueNumber: string;
 };
 
@@ -67,6 +66,21 @@ async function stepHandler(
     };
   }
 
+  // A repository URL or "owner/repository"
+  const [, owner, repo] =
+    String(input.repositoryUrl ?? "")
+      .trim()
+      .match(
+        /^(?:https:\/\/github\.com\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i
+      ) ?? [];
+  if (!(owner && repo)) {
+    return {
+      success: false,
+      error:
+        "Repository must be a GitHub URL, for example https://github.com/owner/repo, or owner/repo",
+    };
+  }
+
   try {
     const issueNum = Number.parseInt(input.issueNumber, 10);
     if (Number.isNaN(issueNum)) {
@@ -77,7 +91,7 @@ async function stepHandler(
     }
 
     const response = await fetch(
-      `${GITHUB_API_URL}/repos/${input.owner}/${input.repo}/issues/${issueNum}`,
+      `${GITHUB_API_URL}/repos/${owner}/${repo}/issues/${issueNum}`,
       {
         method: "GET",
         headers: {

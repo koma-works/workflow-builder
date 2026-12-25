@@ -1,6 +1,6 @@
 import { requireProjectScope, respond } from "@/lib/api/project-route-helpers";
 import { countRepositories, listProjectConnections } from "@/lib/db/projects";
-import { listJiraProjects } from "@/lib/projects/jira";
+import { getJiraProject, listJiraProjects } from "@/lib/projects/jira";
 import type { Project, ProjectList } from "@/lib/projects-shared";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -15,13 +15,15 @@ export function GET(request: Request) {
       listProjectConnections(scope, ["jira"]),
       countRepositories(scope),
     ]);
+   
+    const keys = counts.map((count) => `${count.projectKey}`);
 
     const failedConnections: ProjectList["failedConnections"] = [];
     const results = await Promise.all(
-      connections.map(({ id, name }) =>
-        listJiraProjects(id).catch((error) => {
+      keys.map( async (key) =>
+        getJiraProject(connections.find((connection) => connection.type === "jira")?.id!, key).catch((error) => {
           failedConnections.push({
-            name: name || "Jira",
+            name: "Jira",
             message: getErrorMessage(error),
           });
           return [];

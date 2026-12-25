@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { IntegrationsOverlay } from "@/components/overlays/integrations-overlay";
 import { useOverlay } from "@/components/overlays/overlay-provider";
 import { Button } from "@/components/ui/button";
@@ -55,12 +55,17 @@ export function ProjectList() {
   const { data: session } = useSession();
   const { open: openOverlay } = useOverlay();
   const [search, setSearch] = useState("");
+  const [connectionId, setConnectionId] = useState<string | null>(null);
   // Load again when the user switches group
   const { data, error, isLoading, reload } = useLoad(
     session?.activeGroupId ?? "",
     api.project.getAll
   );
-
+  useEffect(() => {
+    if (projects.length > 0) {
+      setConnectionId(projects[0].connectionId);
+    }
+  }, [data]);
   // Projects with repositories first. The rest keeps Jira's order, by name
   const projects = (data?.projects ?? [])
     .filter((project) => matches(project, search))
@@ -117,6 +122,7 @@ export function ProjectList() {
             Your Jira projects, with their tickets and pull requests
           </p>
         </div>
+        <div className="flex items-center gap-2">
         <Input
           aria-label="Search projects"
           className="w-full sm:w-64"
@@ -125,6 +131,9 @@ export function ProjectList() {
           type="search"
           value={search}
         />
+        <Link className="ml-3 bg-blue-500 text-white px-3 py-2 rounded-md" hidden={!connectionId || !search} href={`/projects/${search}?connection=${connectionId}`}>Open project</Link>
+
+        </div>
       </div>
       {data?.failedConnections.map(({ name, message }) => (
         <PartialFailure key={name}>

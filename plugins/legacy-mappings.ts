@@ -24,3 +24,37 @@ export const LEGACY_ACTION_MAPPINGS: Record<string, string> = {
   "Send Slack Message": "slack/send-message"
 };
 
+
+/**
+ * Settings that were renamed so every action uses the same name for the same
+ * value: projectKey, repositoryUrl and baseBranch. Several old settings are
+ * joined with a slash.
+ *
+ * Format: "plugin-type/action-slug" -> new key -> old keys
+ */
+export const LEGACY_CONFIG_KEYS: Record<string, Record<string, string[]>> = {
+  "ai-gateway/explore-code": { baseBranch: ["exploreBranch"] },
+
+  "bitbucket/get-file-content": { repositoryUrl: ["repoSlug"] },
+  "bitbucket/list-commits": {
+    repositoryUrl: ["repoSlug"],
+    baseBranch: ["branch"],
+  },
+  "bitbucket/create-branch": {
+    repositoryUrl: ["repoSlug"],
+    baseBranch: ["target"],
+  },
+  "bitbucket/list-pull-requests": { repositoryUrl: ["repoSlug"] },
+  "bitbucket/get-pull-request": { repositoryUrl: ["repoSlug"] },
+  "bitbucket/create-pull-request": {
+    repositoryUrl: ["repoSlug"],
+    baseBranch: ["destinationBranch"],
+  },
+  "bitbucket/add-pull-request-comment": { repositoryUrl: ["repoSlug"] },
+  "bitbucket/merge-pull-request": { repositoryUrl: ["repoSlug"] },
+
+  "github/create-issue": { repositoryUrl: ["owner", "repo"] },
+  "github/list-issues": { repositoryUrl: ["owner", "repo"] },
+  "github/get-issue": { repositoryUrl: ["owner", "repo"] },
+  "github/update-issue": { repositoryUrl: ["owner", "repo"] },
+};

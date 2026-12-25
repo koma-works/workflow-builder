@@ -16,6 +16,8 @@ type ExploreCodeResult =
         summary: string;
         repository: string;
         branch: string;
+        repositoryUrl: string;
+        baseBranch: string;
         commit: string;
         model: string;
       };
@@ -24,7 +26,7 @@ type ExploreCodeResult =
 
 export type ExploreCodeCoreInput = {
   repositoryUrl: string;
-  exploreBranch?: string;
+  baseBranch?: string;
   agentModel?: string;
   exploreInstructions?: string;
   exploreTimeoutMinutes?: number | string;
@@ -93,7 +95,7 @@ function readInput(input: ExploreCodeInput) {
     );
   }
 
-  const branch = input.exploreBranch?.trim() ?? "";
+  const branch = input.baseBranch?.trim() ?? "";
   const target: PullRequestTarget = {
     integrationId: input.integrationId,
     context: input._context,
@@ -137,6 +139,9 @@ export async function exploreCodeStep(
     const data = {
       ...exploration,
       repository: `${target.owner}/${target.repo}`,
+      // The names that other actions use for these values
+      repositoryUrl: `https://${target.host}/${target.owner}/${target.repo}`,
+      baseBranch: exploration.branch,
       model: task.model,
     };
     await completeAction(log, { output: data });
