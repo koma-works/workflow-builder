@@ -3429,8 +3429,8 @@ packages:
     resolution: {integrity: sha512-ih1mhUKO67ZUiadFzRnVmvt++G5h/Cvz2+NBUrxB9ll8z89J3sTnvxRWFXPNttCUE0+XYUnWm8zrBx2xJ89J5g==}
     engines: {node: '>= 6'}
 
-  formatly@0.14.1:
-    resolution: {integrity: sha512-4JWAuOhSHsXsmi+GSDjXmCzefEdX7uW2VwIcbREqalZYeVeOSwoE+ZkTyWzXHQnFdUt6muOlcrrRhUCUYeaCXA==}
+  formatly@0.14.0:
+    resolution: {integrity: sha512-u0TAvQ2eDBofHhrvHVmNkxDeOwk6vlrchZIqGD5ZSaos6d3jzvavgcfec9GAcOLucscCK5qBG/7DDHZ7g1q8ig==}
     engines: {node: ^20.12.0 || >=22}
     hasBin: true
 
@@ -7330,7 +7330,7 @@ snapshots:
       hasown: 2.0.4
       mime-types: 2.1.35
 
-  formatly@0.14.1:
+  formatly@0.14.0:
     dependencies:
       fd-package-json: 2.0.0
       package-manager-detector: 1.10.0
@@ -7498,7 +7498,7 @@ snapshots:
 
   knip@6.58.0:
     dependencies:
-      formatly: 0.14.1
+      formatly: 0.14.0
       get-tsconfig: 4.14.8
       globster: 1.0.2
       jiti: 2.7.0
