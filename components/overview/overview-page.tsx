@@ -12,6 +12,7 @@ import { useOverview } from "@/hooks/use-overview";
 import { useSession } from "@/lib/auth-client";
 import type { Overview } from "@/lib/overview-shared";
 import { resetEditorAtom } from "@/lib/workflow-store";
+import { ArchitectureDialog } from "./architecture-dialog";
 import { GroupList } from "./group-list";
 import { NewWorkflowButton, WorkflowList } from "./workflow-list";
 import { Info } from "lucide-react";
@@ -87,7 +88,10 @@ function SignedIn() {
               : getRunningSummary(overview)}
           </p>
         </div>
-        {session?.groups.find((group: any) => group.id === activeGroupId)?.role === "owner" ? <NewWorkflowButton /> : <span className="flex flex-row gap-2 items-center text-xs bg-primary px-2 py-1 rounded-2xl"><Info className="size-3" /> Read only</span>}
+        <div className="flex flex-wrap items-center gap-2">
+          <ArchitectureDialog />
+          {session?.groups.find((group: any) => group.id === activeGroupId)?.role === "owner" ? <NewWorkflowButton /> : <span className="flex flex-row gap-2 items-center text-xs bg-primary px-2 py-1 rounded-2xl"><Info className="size-3" /> Read only</span>}
+        </div>
 
       </div>
 
