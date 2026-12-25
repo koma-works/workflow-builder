@@ -1,11 +1,6 @@
 # Workflow Builder
 
 A visual builder for AI workflows that you host yourself. Drag steps onto a canvas, connect them to the services you use, and start them by hand or from a webhook. Teams share workflows and connections through groups.
-
-It is built with Next.js, the [Workflow SDK](https://workflow-sdk.dev), Postgres and Better Auth, and is based on Vercel's [workflow-builder-template](https://github.com/vercel-labs/workflow-builder-template).
-
-> **Work in progress.** See [Known limitations](#known-limitations) before you rely on it.
-
 - [Quick start](#quick-start)
 - [How workflows work](#how-workflows-work)
 - [Groups and access](#groups-and-access)
@@ -651,6 +646,3 @@ It answers right away with an `executionId`. Follow each step in the workflow's 
 | `pnpm db:generate` / `pnpm db:migrate` | Creates a migration after a schema change, or applies migrations |
 | `pnpm test:e2e` | Runs the Playwright tests |
 
-## License
-
-[Apache 2.0](LICENSE)
