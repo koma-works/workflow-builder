@@ -1,17 +1,5 @@
 # JIRA ticket to Pull Request
 
-## Stages
-
-- Intake
-- Validate
-- Plan
-- Code
-- Test
-- Document
-- Approve
-
-## Flow
-
 ```mermaid
 flowchart TD
     subgraph S1["1. Intake"]
