@@ -317,6 +317,45 @@ export const projectRepositories = pgTable(
   ]
 );
 
+// Jira tickets saved by the Save Ticket action, with their project
+export const jiraTickets = pgTable(
+  "jira_tickets",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    // Connection the ticket was read with. Whoever can use it sees the ticket.
+    integrationId: text("integration_id")
+      .notNull()
+      .references(() => integrations.id, { onDelete: "cascade" }),
+    // Host of the Jira site, for example "my-team.atlassian.net"
+    jiraSite: text("jira_site").notNull(),
+    // Jira's own ID. The key changes when a ticket moves to another project.
+    issueId: text("issue_id").notNull(),
+    ticketKey: text("ticket_key").notNull(),
+    projectKey: text("project_key").notNull(),
+    projectName: text("project_name").notNull(),
+    summary: text("summary").notNull(),
+    description: text("description").notNull(),
+    status: text("status"),
+    statusCategory: text("status_category"),
+    issueType: text("issue_type"),
+    priority: text("priority"),
+    assignee: text("assignee"),
+    labels: jsonb("labels").notNull().$type<string[]>(),
+    url: text("url").notNull(),
+    jiraUpdatedAt: timestamp("jira_updated_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("jira_tickets_issue_idx").on(
+      table.integrationId,
+      table.issueId
+    ),
+  ]
+);
+
 // Relations
 export const workflowExecutionsRelations = relations(
   workflowExecutions,
@@ -343,4 +382,6 @@ export type Group = typeof groups.$inferSelect;
 export type NewGroup = typeof groups.$inferInsert;
 export type GroupMember = typeof groupMembers.$inferSelect;
 export type ProjectRepository = typeof projectRepositories.$inferSelect;
+export type JiraTicket = typeof jiraTickets.$inferSelect;
+export type NewJiraTicket = typeof jiraTickets.$inferInsert;
 export type NewApiKey = typeof apiKeys.$inferInsert;

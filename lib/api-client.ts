@@ -18,6 +18,8 @@ import type {
   ProjectTickets,
   PullRequestState,
   RepositoryOption,
+  RepositoryRun,
+  SavedTickets,
   TicketRun,
 } from "./projects-shared";
 import type { SingleNodeRunRequest } from "./single-node-run";
@@ -761,6 +763,12 @@ export const projectApi = {
       { method: "POST", body: JSON.stringify(repository) }
     ),
 
+  // Newest initialization of each linked repository
+  getRepositoryRuns: (projectKey: string, connection: string) =>
+    apiCall<RepositoryRun[]>(
+      projectUrl(projectKey, "/repositories/runs", { connection })
+    ),
+
   unlinkRepository: (
     projectKey: string,
     connection: string,
@@ -872,12 +880,18 @@ export const groupApi = {
 };
 
 // Export all APIs as a single object
+// Tickets saved by workflows with the Save Ticket action
+export const ticketApi = {
+  getAll: () => apiCall<SavedTickets>("/api/tickets"),
+};
+
 export const api = {
   ai: aiApi,
   aiGateway: aiGatewayApi,
   group: groupApi,
   overview: overviewApi,
   project: projectApi,
+  ticket: ticketApi,
   integration: integrationApi,
   user: userApi,
   workflow: workflowApi,

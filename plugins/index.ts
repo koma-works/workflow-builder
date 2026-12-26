@@ -18,6 +18,7 @@ import "./ai-gateway";
 import "./bitbucket";
 import "./blob";
 import "./clerk";
+import "./coding-agents";
 import "./confluence";
 import "./fal";
 import "./fcm";
@@ -60,6 +61,7 @@ export {
   getIntegrationLabels,
   getIntegrationTypes,
   getPluginEnvVars,
+  getSortedConnectionTypes,
   getSortedIntegrationTypes,
   isFieldGroup,
   parseActionId,

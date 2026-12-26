@@ -16,10 +16,7 @@ import { ArchitectureDialog } from "./architecture-dialog";
 import { GroupList } from "./group-list";
 import { NewWorkflowButton, WorkflowList } from "./workflow-list";
 import { Info } from "lucide-react";
-import {
-  getIntegration,
-  getSortedIntegrationTypes,
-} from "@/plugins";
+
 import { IntegrationType } from "@/lib/types/integration";
 import { Card } from "@/components/ui/card";
 
@@ -107,21 +104,7 @@ function SignedIn() {
         </section>
         <GroupList activeGroupId={activeGroupId} groups={groups} />
 
-        <section aria-labelledby="workflows-heading" className="flex flex-col col-span-full absolute bottom-32 left-0 right-0 mx-auto max-w-6xl px-4 sm:px-6 bottom-0 ">
-          
-          <div className="flex flex-nowrap gap-4 overflow-x-auto">
-            {getSortedIntegrationTypes().map((plugin: IntegrationType) => (
-              <div className="flex-shrink-0 " key={plugin}>
-                <Card className="border shadow-none hover:shadow-md transition-shadow duration-300 bg-card hover:bg-card/80 justify-center items-center flex flex-col p-4 whitespace-nowrap ellipsis text-base bg-primary/10 text-secondary-foreground">
 
-
-                      {getIntegration(plugin as IntegrationType)?.icon && (getIntegration(plugin as IntegrationType) as any)?.icon({ className: "size-6" }) as React.ReactNode}
-
-                    </Card>
-                  </div>
-                ))}
-              </div>
-            </section>
           </div>
         </>
       )}
@@ -150,19 +133,6 @@ export function OverviewPage() {
         {session && <SignedIn />}
 
       </main>
-      <div className="absolute bottom-0 left-0 right-0 rounded-b-2xl flex flex-col bg-secondary/40 p-4 rounded-t-2xl h-24">
-       
-        <div className="flex flex-row gap-2 justify-between items-center">
-           <p className="text-sm text-secondary-foreground opacity-65 text-center">© 2026. All rights reserved.</p>
-
-         
-
-          <div className="flex flex-row gap-2 justify-center">
-          <KomaIcon className="w-10 h-10 text-secondary-foreground" text={["M", "K"]} />
-         
-        </div>
-      </div>
-      </div>  
     </div>
   );
 }

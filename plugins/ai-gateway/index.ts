@@ -1,12 +1,11 @@
 import type { IntegrationPlugin } from "../registry";
 import { registerIntegration } from "../registry";
-import { DocumentResult } from "./components/document-result";
 import { AiGatewayIcon } from "./icon";
 
 const aiGatewayPlugin: IntegrationPlugin = {
   type: "ai-gateway",
   label: "AI Gateway",
-  description: "Generate text and images, explore code, review tickets and run coding agents",
+  description: "Generate text and images with AI models",
 
   icon: AiGatewayIcon,
 
@@ -28,11 +27,11 @@ const aiGatewayPlugin: IntegrationPlugin = {
       id: "vercelToken",
       label: "Vercel Access Token",
       type: "password",
-      placeholder: "Only for the code, ticket and pull request actions",
+      placeholder: "Only for the Coding Agents actions",
       configKey: "vercelToken",
       envVar: "VERCEL_TOKEN",
       helpText:
-        "Only needed for the code, ticket and pull request actions, which start a Vercel Sandbox. Create one at ",
+        "Only needed for the Coding Agents actions, which start a Vercel Sandbox. Create one at ",
       helpLink: {
         text: "vercel.com/account/tokens",
         url: "https://vercel.com/account/tokens",
@@ -46,7 +45,7 @@ const aiGatewayPlugin: IntegrationPlugin = {
       configKey: "teamId",
       envVar: "VERCEL_TEAM_ID",
       helpText:
-        "Only needed for the code, ticket and pull request actions. Found in team settings.",
+        "Only needed for the Coding Agents actions. Found in team settings.",
     },
     {
       id: "vercelProjectId",
@@ -56,7 +55,7 @@ const aiGatewayPlugin: IntegrationPlugin = {
       configKey: "projectId",
       envVar: "VERCEL_PROJECT_ID",
       helpText:
-        "Only needed for the code, ticket and pull request actions. The project that sandboxes are created in.",
+        "Only needed for the Coding Agents actions. The project that sandboxes are created in.",
     },
     {
       id: "gitToken",
@@ -66,7 +65,7 @@ const aiGatewayPlugin: IntegrationPlugin = {
       configKey: "gitToken",
       envVar: "CODING_AGENT_GIT_TOKEN",
       helpText:
-        "Only needed for the code, ticket and pull request actions. A token from the site that hosts the repository, and that can read it. For Bitbucket, use an access token or an Atlassian API token created with scopes. All but Explore Code and Review Ticket also need to write to it and its pull requests.",
+        "Only needed for the Coding Agents actions. A token from the site that hosts the repository, and that can read it. For Bitbucket, use an access token or an Atlassian API token created with scopes. All but Explore Code and Review Ticket also need to write to it and its pull requests.",
     },
   ],
 
@@ -211,403 +210,6 @@ const aiGatewayPlugin: IntegrationPlugin = {
           rows: 4,
           example: "A serene mountain landscape at sunset",
           required: true,
-        },
-      ],
-    },
-    {
-      slug: "explore-code",
-      label: "Explore Code",
-      description:
-        "Read a repository and write a Markdown document about it: overview, features, architecture, structure, patterns and more",
-      category: "AI Gateway",
-      stepFunction: "exploreCodeStep",
-      stepImportPath: "explore-code",
-      outputFields: [
-        { field: "document", description: "The whole document, as Markdown" },
-        {
-          field: "summary",
-          description: "What the project is, in two or three sentences",
-        },
-        { field: "repository", description: "Repository as owner/name" },
-        { field: "branch", description: "Branch that was read" },
-        { field: "repositoryUrl", description: "Repository URL" },
-        { field: "baseBranch", description: "Same as branch" },
-        { field: "commit", description: "Commit that was read" },
-        { field: "model", description: "Model that wrote the document" },
-      ],
-      outputConfig: { type: "component", component: DocumentResult },
-      configFields: [
-        {
-          key: "repositoryUrl",
-          label: "Repository URL",
-          type: "template-input",
-          placeholder: "https://github.com/owner/repo (or bitbucket.org)",
-          example: "https://github.com/owner/repo",
-          required: true,
-        },
-        {
-          key: "baseBranch",
-          label: "Base Branch",
-          type: "template-input",
-          placeholder: "Leave empty for the default branch",
-          example: "",
-        },
-        {
-          key: "agentModel",
-          label: "Model",
-          type: "select",
-          defaultValue: "anthropic/claude-sonnet-5.6",
-          options: [
-            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
-            { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
-            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
-            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
-          ],
-        },
-        {
-          type: "group",
-          label: "Options",
-          fields: [
-            {
-              key: "exploreInstructions",
-              label: "Extra Instructions",
-              type: "template-textarea",
-              placeholder:
-                "For example: focus on the payment flow, or write in Estonian",
-              rows: 3,
-              example: "",
-            },
-            {
-              key: "exploreTimeoutMinutes",
-              label: "Time Limit (minutes)",
-              type: "number",
-              min: 5,
-              placeholder: "20 (up to 40 on Vercel Hobby)",
-              example: "",
-            },
-          ],
-        },
-      ],
-    },
-    {
-      slug: "review-ticket",
-      label: "Review Ticket",
-      description:
-        "Read the repository and its docs, then return a plan for the ticket or the business questions that block it",
-      category: "AI Gateway",
-      stepFunction: "reviewTicketStep",
-      stepImportPath: "review-ticket",
-      outputFields: [
-        {
-          field: "ready",
-          description: "True when there are no questions left to answer",
-        },
-        {
-          field: "plan",
-          description:
-            "Checklist of changes, with assumptions and code to follow, as Markdown",
-        },
-        {
-          field: "questions",
-          description:
-            "Business questions with options to tick, as Markdown. Empty when ready",
-        },
-        { field: "model", description: "Model that reviewed the ticket" },
-      ],
-      configFields: [
-        {
-          key: "ticketTitle",
-          label: "Ticket Title",
-          type: "template-input",
-          placeholder: "{{GetIssue.key}} {{GetIssue.summary}}",
-          example: "{{GetIssue.key}} {{GetIssue.summary}}",
-        },
-        {
-          key: "ticketDescription",
-          label: "Ticket Description",
-          type: "template-textarea",
-          placeholder:
-            "Describe the work, or use {{GetIssue.description}} from an earlier step",
-          rows: 6,
-          example: "{{GetIssue.description}}",
-        },
-        {
-          key: "ticketComments",
-          label: "Ticket Comments",
-          type: "template-textarea",
-          placeholder:
-            "{{GetIssue.comments}}, so answered questions are not asked again",
-          rows: 2,
-          example: "{{GetIssue.comments}}",
-        },
-        {
-          key: "repositoryUrl",
-          label: "Repository URL",
-          type: "template-input",
-          placeholder: "https://github.com/owner/repo (or bitbucket.org)",
-          example: "https://github.com/owner/repo",
-          required: true,
-        },
-        {
-          key: "baseBranch",
-          label: "Base Branch",
-          type: "template-input",
-          placeholder: "main",
-          defaultValue: "main",
-        },
-        {
-          key: "docsPath",
-          label: "Docs Folder",
-          type: "template-input",
-          placeholder: "docs",
-          defaultValue: "docs",
-        },
-        {
-          key: "agentModel",
-          label: "Model",
-          type: "select",
-          defaultValue: "anthropic/claude-sonnet-5.6",
-          options: [
-            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
-            { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
-            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
-            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
-          ],
-        },
-        {
-          type: "group",
-          label: "Options",
-          fields: [
-            {
-              key: "reviewInstructions",
-              label: "Extra Instructions",
-              type: "template-textarea",
-              placeholder:
-                "For example: always ask which customer group a change is for",
-              rows: 3,
-              example: "",
-            },
-            {
-              key: "reviewTimeoutMinutes",
-              label: "Time Limit (minutes)",
-              type: "number",
-              min: 1,
-              placeholder: "4 (up to 12 on Vercel Pro)",
-              example: "",
-            },
-          ],
-        },
-      ],
-    },
-    {
-      slug: "run-coding-agent",
-      label: "Run Coding Agent",
-      description:
-        "Start Claude Code in a Vercel Sandbox to implement a ticket and open a pull request",
-      category: "AI Gateway",
-      stepFunction: "runCodingAgentStep",
-      stepImportPath: "run-coding-agent",
-      outputFields: [
-        { field: "branch", description: "Branch the agent will push" },
-        {
-          field: "branchUrl",
-          description: "Link to the branch, live once the agent has pushed",
-        },
-        { field: "baseBranch", description: "Branch the work starts from" },
-        { field: "model", description: "Model the agent uses" },
-        { field: "sandboxName", description: "Name of the Vercel Sandbox" },
-        { field: "sessionId", description: "Vercel Sandbox session ID" },
-        { field: "commandId", description: "ID of the agent command" },
-      ],
-      configFields: [
-        {
-          key: "ticketTitle",
-          label: "Ticket Title",
-          type: "template-input",
-          placeholder: "{{GetIssue.key}} {{GetIssue.summary}}",
-          example: "{{GetIssue.key}} {{GetIssue.summary}}",
-        },
-        {
-          key: "ticketDescription",
-          label: "Ticket Description",
-          type: "template-textarea",
-          placeholder:
-            "Describe the work, or use {{GetIssue.description}} from an earlier step",
-          rows: 6,
-          example: "{{GetIssue.description}}",
-          required: true,
-        },
-        {
-          key: "repositoryUrl",
-          label: "Repository URL",
-          type: "template-input",
-          placeholder: "https://github.com/owner/repo (or bitbucket.org)",
-          example: "https://github.com/owner/repo",
-          required: true,
-        },
-        {
-          key: "baseBranch",
-          label: "Base Branch",
-          type: "template-input",
-          placeholder: "main",
-          defaultValue: "main",
-        },
-        {
-          key: "agentModel",
-          label: "Model",
-          type: "select",
-          defaultValue: "anthropic/claude-opus-5.6",
-          options: [
-            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
-            { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
-            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
-            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
-          ],
-        },
-        {
-          type: "group",
-          label: "Options",
-          fields: [
-            {
-              key: "agentInstructions",
-              label: "Extra Instructions",
-              type: "template-textarea",
-              placeholder: "For example: add tests, do not change the API",
-              rows: 3,
-              example: "",
-            },
-            {
-              key: "timeoutMinutes",
-              label: "Time Limit (minutes)",
-              type: "number",
-              min: 5,
-              placeholder: "30 (Vercel Hobby allows up to 45)",
-              example: "",
-            },
-          ],
-        },
-      ],
-    },
-    {
-      slug: "build-and-test-pull-request",
-      label: "Build and Test Pull Request",
-      description:
-        "Have a coding agent open a pull request, then test it and send problems back to the coding agent until it passes",
-      category: "AI Gateway",
-      stepFunction: "buildAndTestPullRequestStep",
-      stepImportPath: "build-and-test-pull-request",
-      outputFields: [
-        {
-          field: "passed",
-          description:
-            "True when the last testing round found no problems. False when problems are left for a person",
-        },
-        { field: "pullRequestUrl", description: "Link to the pull request" },
-        { field: "pullRequestNumber", description: "Pull request number" },
-        { field: "branch", description: "Branch of the pull request" },
-        { field: "rounds", description: "Number of testing rounds that ran" },
-        { field: "summary", description: "Summary of the last testing round" },
-        {
-          field: "problems",
-          description: "Problems that are left, as Markdown. Empty when passed",
-        },
-      ],
-      configFields: [
-        {
-          key: "ticketTitle",
-          label: "Ticket Title",
-          type: "template-input",
-          placeholder: "{{GetIssue.key}} {{GetIssue.summary}}",
-          example: "{{GetIssue.key}} {{GetIssue.summary}}",
-        },
-        {
-          key: "ticketDescription",
-          label: "Ticket Description",
-          type: "template-textarea",
-          placeholder:
-            "Describe the work, or use {{GetIssue.description}} from an earlier step",
-          rows: 6,
-          example: "{{GetIssue.description}}",
-          required: true,
-        },
-        {
-          key: "repositoryUrl",
-          label: "Repository URL",
-          type: "template-input",
-          placeholder: "https://github.com/owner/repo (or bitbucket.org)",
-          example: "https://github.com/owner/repo",
-          required: true,
-        },
-        {
-          key: "baseBranch",
-          label: "Base Branch",
-          type: "template-input",
-          placeholder: "main",
-          defaultValue: "main",
-        },
-        {
-          key: "agentModel",
-          label: "Coding Model",
-          type: "select",
-          defaultValue: "anthropic/claude-opus-5.6",
-          options: [
-            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
-            { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
-            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
-            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
-          ],
-        },
-        {
-          key: "testModel",
-          label: "Testing Model",
-          type: "select",
-          defaultValue: "anthropic/claude-sonnet-5.6",
-          options: [
-            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
-            { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
-            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
-            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
-          ],
-        },
-        {
-          key: "maxTestRounds",
-          label: "Testing Rounds (at most)",
-          type: "number",
-          min: 1,
-          defaultValue: "3",
-          placeholder: "3 (up to 10)",
-          example: "3",
-        },
-        {
-          type: "group",
-          label: "Options",
-          fields: [
-            {
-              key: "agentInstructions",
-              label: "Coding Instructions",
-              type: "template-textarea",
-              placeholder: "For example: add tests, do not change the API",
-              rows: 3,
-              example: "",
-            },
-            {
-              key: "testInstructions",
-              label: "Testing Instructions",
-              type: "template-textarea",
-              placeholder:
-                "For example: run pnpm test, then start the app and try the new page",
-              rows: 3,
-              example: "",
-            },
-            {
-              key: "timeoutMinutes",
-              label: "Time Limit per Agent (minutes)",
-              type: "number",
-              min: 5,
-              placeholder: "30 (up to 40 on Vercel Hobby)",
-              example: "",
-            },
-          ],
         },
       ],
     },

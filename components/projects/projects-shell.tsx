@@ -9,8 +9,14 @@ import { Spinner } from "@/components/ui/spinner";
 import { useSession } from "@/lib/auth-client";
 import { resetEditorAtom } from "@/lib/workflow-store";
 
-/** Header, scroll area and sign-in check of the projects pages */
-export function ProjectsShell({ children }: { children: ReactNode }) {
+/** Header, scroll area and sign-in check of the projects and tickets pages */
+export function ProjectsShell({
+  section = "projects",
+  children,
+}: {
+  section?: "projects" | "tickets";
+  children: ReactNode;
+}) {
   const { data: session, isPending } = useSession();
   const resetEditor = useSetAtom(resetEditorAtom);
 
@@ -24,7 +30,7 @@ export function ProjectsShell({ children }: { children: ReactNode }) {
     // The body doesn't scroll and the root layout ignores the pointer, both
     // for the canvas, so these pages have their own scroll area
     <div className="pointer-events-auto h-dvh overflow-y-auto bg-background">
-      <AppHeader section="projects" />
+      <AppHeader section={section} />
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         {isPending && !session && (
           <div className="flex justify-center py-24">
@@ -34,7 +40,7 @@ export function ProjectsShell({ children }: { children: ReactNode }) {
         {!(isPending || session) && (
           <div className="mx-auto max-w-md py-24">
             <h1 className="display mb-8 text-4xl">
-              Sign in to see your projects
+              Sign in to see your {section}
             </h1>
             <AuthDialog>
               <Button>Sign in</Button>

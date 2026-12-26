@@ -168,6 +168,10 @@ export type IntegrationPlugin = {
   // Icon component (should be exported from plugins/[name]/icon.tsx)
   icon: React.ComponentType<{ className?: string }>;
 
+  // Set this when the actions use the connections of another plugin. The plugin
+  // then has no connections of its own, and formFields is empty.
+  connectionType?: IntegrationType;
+
   // Form fields for the integration dialog
   formFields: Array<{
     id: string;
@@ -206,6 +210,7 @@ export type IntegrationPlugin = {
 export type ActionWithFullId = PluginAction & {
   id: string; // Full action ID: {integration}/{slug}
   integration: IntegrationType;
+  connectionType: IntegrationType; // Type of connection the action uses
 };
 
 /**
@@ -213,6 +218,13 @@ export type ActionWithFullId = PluginAction & {
  * Auto-populated by plugin files
  */
 const integrationRegistry = new Map<IntegrationType, IntegrationPlugin>();
+
+/**
+ * Get the type of connection that a plugin's actions use
+ */
+function getConnectionType(plugin: IntegrationPlugin): IntegrationType {
+  return plugin.connectionType ?? plugin.type;
+}
 
 /**
  * Compute full action ID from integration type and action slug
@@ -283,6 +295,7 @@ export function getAllActions(): ActionWithFullId[] {
         ...action,
         id: computeActionId(plugin.type, action.slug),
         integration: plugin.type,
+        connectionType: getConnectionType(plugin),
       });
     }
   }
@@ -305,6 +318,7 @@ export function getActionsByCategory(): Record<string, ActionWithFullId[]> {
         ...action,
         id: computeActionId(plugin.type, action.slug),
         integration: plugin.type,
+        connectionType: getConnectionType(plugin),
       });
     }
   }
@@ -334,6 +348,7 @@ export function findActionById(
           ...action,
           id: actionId,
           integration: plugin.type,
+          connectionType: getConnectionType(plugin),
         };
       }
     }
@@ -354,6 +369,7 @@ export function findActionById(
         ...action,
         id: computeActionId(plugin.type, action.slug),
         integration: plugin.type,
+        connectionType: getConnectionType(plugin),
       };
     }
   }
@@ -388,6 +404,15 @@ export function getIntegrationDescriptions(): Record<IntegrationType, string> {
  */
 export function getSortedIntegrationTypes(): IntegrationType[] {
   return Array.from(integrationRegistry.keys()).sort();
+}
+
+/**
+ * Get sorted types of the plugins that have connections of their own
+ */
+export function getSortedConnectionTypes(): IntegrationType[] {
+  return getSortedIntegrationTypes().filter(
+    (type) => !integrationRegistry.get(type)?.connectionType
+  );
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   type AiGatewayCredentials,
   getMissingFieldsError,
 } from "./credentials";
+import { getKnowledgePrompt } from "./knowledge";
 
 /**
  * Steps behind the Build and Test Pull Request and Explore Code actions.
@@ -382,6 +383,20 @@ export async function completeAction(
 ): Promise<void> {
   "use step";
   await completeLog(log, result);
+}
+
+/** What was saved about the repository, for an agent's prompt */
+export async function readRepositoryNotes(
+  target: PullRequestTarget
+): Promise<string> {
+  "use step";
+  const credentials = target.integrationId
+    ? await fetchCredentials(target.integrationId)
+    : {};
+  return await getKnowledgePrompt(
+    credentials,
+    `https://${target.host}/${target.owner}/${target.repo}`
+  );
 }
 
 /** Starts an agent in a new sandbox and returns while it is still working */

@@ -496,7 +496,7 @@ export function ActionConfig({
 
     // Check plugin actions
     const action = findActionById(actionType);
-    return action?.integration as IntegrationType | undefined;
+    return action?.connectionType;
   }, [actionType]);
 
   // Check if AI Gateway managed keys should be offered (user can have multiple for different teams)

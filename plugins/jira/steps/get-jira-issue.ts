@@ -21,6 +21,7 @@ type GetJiraIssueResult =
         assigneeAccountId?: string;
         reporter?: string;
         projectKey?: string;
+        projectName?: string;
         parentKey?: string;
         labels: string[];
         created?: string;
@@ -179,6 +180,7 @@ async function stepHandler(
         assigneeAccountId: fields.assignee?.accountId,
         reporter: fields.reporter?.displayName,
         projectKey: fields.project?.key,
+        projectName: fields.project?.name,
         parentKey: fields.parent?.key,
         labels: fields.labels ?? [],
         created: fields.created,

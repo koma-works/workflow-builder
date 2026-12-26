@@ -61,6 +61,22 @@ export type Ticket = {
   url: string;
 };
 
+/** A ticket saved by a workflow with the Save Ticket action */
+export type SavedTicket = Ticket & {
+  id: string;
+  labels: string[];
+  project: Project;
+  run: TicketRun | null;
+};
+
+export type SavedTickets = {
+  tickets: SavedTicket[];
+  /** True when there are older saved tickets that were not loaded */
+  hasMore: boolean;
+  /** Workflows with the Save Ticket action */
+  workflows: { id: string; name: string }[];
+};
+
 export type ProjectTickets = {
   tickets: Ticket[];
   /** True when the project has more matching tickets than were loaded */
@@ -97,6 +113,11 @@ export type TicketRun = {
   status: "pending" | "running" | "success" | "error" | "cancelled";
   startedAt: string;
   completedAt: string | null;
+};
+
+/** The newest initialization of a linked repository */
+export type RepositoryRun = Omit<TicketRun, "ticketKey"> & {
+  repositoryUrl: string;
 };
 
 export function repositoryUrl(

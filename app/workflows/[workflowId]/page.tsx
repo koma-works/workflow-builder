@@ -55,7 +55,7 @@ function getRequiredIntegrationType(
 ): IntegrationType | undefined {
   const action = findActionById(actionType);
   return (
-    (action?.integration as IntegrationType | undefined) ||
+    action?.connectionType ||
     SYSTEM_ACTION_INTEGRATIONS[actionType]
   );
 }

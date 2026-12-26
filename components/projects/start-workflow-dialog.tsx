@@ -31,7 +31,6 @@ import type {
   Ticket,
   TicketRun,
 } from "@/lib/projects-shared";
-import { getErrorMessage } from "@/lib/utils";
 import {
   buildPayload,
   getInitialValues,
@@ -40,9 +39,12 @@ import {
   hasWebhookTrigger,
   isRepositoryField,
   needsTicket,
+  startsCodingAgent,
   usesOneRepository,
+  validatesTicket,
   type WebhookField,
 } from "@/lib/ticket-launch";
+import { getErrorMessage } from "@/lib/utils";
 import { LoadState } from "./load-state";
 
 type StartWorkflowDialogProps = {
@@ -52,17 +54,32 @@ type StartWorkflowDialogProps = {
   repositories: ProjectRepositoryInfo[];
   /** Set when a workflow is already running for this ticket */
   activeRun?: TicketRun;
+  /** Only offer workflows that review the ticket */
+  isValidation?: boolean;
   onClose: () => void;
   onStarted?: () => void;
 };
 
-/** For a ticket, the workflows made for tickets come first */
+/**
+ * For a ticket, the workflows made for tickets come first. To validate one,
+ * only those that review tickets, and first those that do nothing more.
+ */
 async function loadWebhookWorkflows(
-  hasTicket: boolean
+  hasTicket: boolean,
+  isValidation: boolean
 ): Promise<SavedWorkflow[]> {
   const workflows = (await api.workflow.getAll()).filter(({ nodes }) =>
     hasWebhookTrigger(nodes)
   );
+  if (isValidation) {
+    return workflows
+      .filter(({ nodes }) => validatesTicket(nodes))
+      .sort(
+        (a, b) =>
+          Number(startsCodingAgent(a.nodes)) -
+          Number(startsCodingAgent(b.nodes))
+      );
+  }
   const others = workflows.filter(({ nodes }) => !needsTicket(nodes));
   return hasTicket
     ? [...workflows.filter(({ nodes }) => needsTicket(nodes)), ...others]
@@ -110,6 +127,7 @@ function StartWorkflowForm({
   ticket,
   repositories,
   activeRun,
+  isValidation,
   onClose,
   onStarted,
 }: StartWorkflowDialogProps & { workflows: SavedWorkflow[] }) {
@@ -184,6 +202,11 @@ function StartWorkflowForm({
           </SelectContent>
         </Select>
       </div>
+      {isValidation && startsCodingAgent(workflow.nodes) && (
+        <p className="rounded-lg border border-warning/50 px-4 py-2 text-sm">
+          This workflow also has a coding agent, so it can go on to change code.
+        </p>
+      )}
       {repositories.length > 0 && usesOneRepository(fields) && (
         <div className="space-y-2">
           <Label htmlFor="repository">Repository</Label>
@@ -244,14 +267,22 @@ function StartWorkflowForm({
 }
 
 export function StartWorkflowDialog(props: StartWorkflowDialogProps) {
-  const { project, ticket, onClose } = props;
+  const { project, ticket, isValidation = false, onClose } = props;
   const { data, error, isLoading, reload } = useLoad("", () =>
-    loadWebhookWorkflows(ticket !== undefined)
+    loadWebhookWorkflows(ticket !== undefined, isValidation)
   );
 
   const renderContent = () => {
     if (!data) {
       return <LoadState error={isLoading ? null : error} onRetry={reload} />;
+    }
+    if (data.length === 0 && isValidation) {
+      return (
+        <p className="py-6 text-sm">
+          None of your workflows has both a webhook trigger and the Review
+          Ticket step. Add one first, for example from the Tickets page.
+        </p>
+      );
     }
     if (data.length === 0) {
       return (
@@ -271,7 +302,8 @@ export function StartWorkflowDialog(props: StartWorkflowDialogProps) {
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            Start a workflow for {ticket?.key ?? project.name}
+            {isValidation ? "Validate" : "Start a workflow for"}{" "}
+            {ticket?.key ?? project.name}
           </DialogTitle>
           <DialogDescription>
             {ticket?.summary ??

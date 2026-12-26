@@ -7,6 +7,7 @@ import {
   eq,
   inArray,
   isNull,
+  not,
   or,
   type SQL,
   sql,
@@ -15,6 +16,7 @@ import {
   type ProjectRepositoryInfo,
   type RepositoryConnection,
   type RepositoryProvider,
+  type RepositoryRun,
   repositoryUrl,
   type TicketRun,
 } from "../projects-shared";
@@ -31,6 +33,13 @@ import {
   workflowExecutions,
   workflows,
 } from "./schema";
+import { savesTicketsCondition } from "./tickets";
+
+// The second one is the old action ID, in workflows saved earlier
+const SAVE_KNOWLEDGE_STEPS = [
+  "coding-agents/save-knowledge",
+  "ai-gateway/save-knowledge",
+].map((actionType) => JSON.stringify([{ data: { config: { actionType } } }]));
 
 /** Who is asking, and the group they are working in */
 export type ProjectScope = { userId: string; activeGroupId: string | null };
@@ -184,12 +193,14 @@ export async function unlinkRepository(
 }
 
 /**
- * The newest run of each ticket in the project. A run belongs to a ticket when
- * its input has that ticket_id, so runs started by another system count too.
+ * The newest run of each ticket of a Jira site, for a whole project or for the
+ * given tickets. A run belongs to a ticket when its input has that ticket_id,
+ * so runs started by another system count too. Workflows that only save
+ * tickets are left out, because they run on every change in Jira.
  */
 export async function listTicketRuns(
   userId: string,
-  { site, projectKey }: ProjectRef
+  { site, ...tickets }: ProjectRef | { site: string; ticketKeys: string[] }
 ): Promise<TicketRun[]> {
   const ticketKey = sql<string>`${workflowExecutions.input} ->> 'ticket_id'`;
   const ticketUrl = sql`${workflowExecutions.input} ->> 'ticket_url'`;
@@ -207,7 +218,10 @@ export async function listTicketRuns(
     .where(
       and(
         accessibleWorkflowCondition(userId),
-        sql`starts_with(${ticketKey}, ${`${projectKey}-`})`,
+        not(savesTicketsCondition()),
+        "ticketKeys" in tickets
+          ? inArray(ticketKey, tickets.ticketKeys)
+          : sql`starts_with(${ticketKey}, ${`${tickets.projectKey}-`})`,
         // Another Jira site can have a project with the same key
         or(
           sql`${ticketUrl} is null`,
@@ -216,6 +230,48 @@ export async function listTicketRuns(
       )
     )
     .orderBy(ticketKey, desc(workflowExecutions.startedAt));
+  return rows.map((row) => ({
+    ...row,
+    startedAt: row.startedAt.toISOString(),
+    completedAt: row.completedAt?.toISOString() ?? null,
+  }));
+}
+
+/**
+ * The newest initialization of each repository: a run with that
+ * repository_url of a workflow that has a Save Knowledge step
+ */
+export async function listRepositoryRuns(
+  userId: string,
+  repositoryUrls: string[]
+): Promise<RepositoryRun[]> {
+  if (repositoryUrls.length === 0) {
+    return [];
+  }
+  const url = sql<string>`${workflowExecutions.input} ->> 'repository_url'`;
+  const rows = await db
+    .selectDistinctOn([url], {
+      repositoryUrl: url,
+      workflowId: workflows.id,
+      workflowName: workflows.name,
+      status: workflowExecutions.status,
+      startedAt: workflowExecutions.startedAt,
+      completedAt: workflowExecutions.completedAt,
+    })
+    .from(workflowExecutions)
+    .innerJoin(workflows, eq(workflows.id, workflowExecutions.workflowId))
+    .where(
+      and(
+        accessibleWorkflowCondition(userId),
+        or(
+          ...SAVE_KNOWLEDGE_STEPS.map(
+            (step) => sql`${workflows.nodes} @> ${step}::jsonb`
+          )
+        ),
+        inArray(url, repositoryUrls)
+      )
+    )
+    .orderBy(url, desc(workflowExecutions.startedAt));
   return rows.map((row) => ({
     ...row,
     startedAt: row.startedAt.toISOString(),

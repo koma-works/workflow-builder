@@ -2,6 +2,7 @@
  * Starting a webhook workflow from a project page, for one ticket or for the
  * whole project: which workflows can be started, and what they receive.
  */
+import { LEGACY_ACTION_MAPPINGS } from "@/plugins/legacy-mappings";
 import {
   getProjectField,
   type ProjectField,
@@ -44,6 +45,38 @@ export function usesOneRepository(fields: WebhookField[]): boolean {
 export function needsTicket(nodes: WorkflowNode[]): boolean {
   return getWebhookFields(nodes).some(
     ({ name }) => getProjectField(name) === "ticket_id"
+  );
+}
+
+function hasAction(nodes: WorkflowNode[], ...actionTypes: string[]): boolean {
+  return nodes.some((node) => {
+    const actionType = node.data.config?.actionType as string;
+    // Workflows saved earlier have the old action IDs
+    return actionTypes.includes(
+      LEGACY_ACTION_MAPPINGS[actionType] ?? actionType
+    );
+  });
+}
+
+/** Whether the workflow checks that a ticket is clear enough to start */
+export function validatesTicket(nodes: WorkflowNode[]): boolean {
+  return hasAction(nodes, "coding-agents/review-ticket");
+}
+
+/** Whether the workflow reads a newly linked repository and saves what it learns */
+export function initializesRepository(nodes: WorkflowNode[]): boolean {
+  return (
+    hasWebhookTrigger(nodes) &&
+    hasAction(nodes, "coding-agents/save-knowledge") &&
+    !needsTicket(nodes)
+  );
+}
+
+export function startsCodingAgent(nodes: WorkflowNode[]): boolean {
+  return hasAction(
+    nodes,
+    "coding-agents/run-coding-agent",
+    "coding-agents/build-and-test-pull-request"
   );
 }
 

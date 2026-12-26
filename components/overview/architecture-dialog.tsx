@@ -33,7 +33,6 @@ export function ArchitectureDialog() {
           {softwareFactoryDiagram.title}
         </DialogTitle>
         <ArchitectureDiagram
-          defaultNodeId="linear"
           diagram={softwareFactoryDiagram}
           onClose={() => setIsOpen(false)}
         />

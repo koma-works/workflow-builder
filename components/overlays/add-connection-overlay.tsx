@@ -19,7 +19,7 @@ import type { IntegrationType } from "@/lib/types/integration";
 import {
   getIntegration,
   getIntegrationLabels,
-  getSortedIntegrationTypes,
+  getSortedConnectionTypes,
 } from "@/plugins";
 import { getIntegrationDescriptions } from "@/plugins/registry";
 import { AiGatewayConsentOverlay } from "./ai-gateway-consent-overlay";
@@ -38,7 +38,7 @@ const SYSTEM_INTEGRATION_DESCRIPTIONS: Record<string, string> = {
 
 // Get all integration types (plugins + system)
 const getIntegrationTypes = (): IntegrationType[] => [
-  ...getSortedIntegrationTypes(),
+  ...getSortedConnectionTypes(),
   ...SYSTEM_INTEGRATION_TYPES,
 ];
 

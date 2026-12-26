@@ -144,6 +144,7 @@ export {
   getIntegrationLabels,
   getIntegrationTypes,
   getPluginEnvVars,
+  getSortedConnectionTypes,
   getSortedIntegrationTypes,
   isFieldGroup,
   parseActionId,
