@@ -1,7 +1,8 @@
 import { cn } from "@/lib/utils";
 import type { SVGProps } from "react";
 
-export function KomaIcon(props: SVGProps<SVGSVGElement> & {text?: string[]}) {
+/** The square mark, with two short lines of text */
+export function BrandMark(props: SVGProps<SVGSVGElement> & {text?: string[]}) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -38,5 +39,15 @@ export function KomaIcon(props: SVGProps<SVGSVGElement> & {text?: string[]}) {
         {props.text?.[1] || "SDK"}
       </text>
     </svg>
+  );
+}
+
+/** The logo in the header of every page outside the editor */
+export function BrandLogo() {
+  return (
+    <BrandMark
+      className="h-16 w-24 rounded text-left"
+      text={["Agent", "Flows"]}
+    />
   );
 }

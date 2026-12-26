@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { brand } from "@/brand/config";
 import { db } from "@/lib/db";
 import { workflows } from "@/lib/db/schema";
 
@@ -40,35 +41,41 @@ export async function generateMetadata({
   }
 
   const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL || "https://workflow.komaworks.dev";
+    process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || brand.url;
   const workflowUrl = `${baseUrl}/workflows/${workflowId}`;
-  const ogImageUrl = isPublic
-    ? `${baseUrl}/api/og/workflow/${workflowId}`
-    : `${baseUrl}/og-default.png`;
+  const ogImage = isPublic
+    ? {
+        url: `${baseUrl}/api/og/workflow/${workflowId}`,
+        width: 1200,
+        height: 630,
+      }
+    : {
+        url: `${baseUrl}${brand.socialImage.path}`,
+        width: brand.socialImage.width,
+        height: brand.socialImage.height,
+      };
 
   return {
-    title: `${title} | AI Workflow Builder`,
-    description: `View and explore the "${title}" workflow built with AI Workflow Builder.`,
+    title: `${title} | ${brand.name}`,
+    description: `View and explore the "${title}" workflow built with ${brand.name}.`,
     openGraph: {
-      title: `${title} | AI Workflow Builder`,
-      description: `View and explore the "${title}" workflow built with AI Workflow Builder.`,
+      title: `${title} | ${brand.name}`,
+      description: `View and explore the "${title}" workflow built with ${brand.name}.`,
       type: "website",
       url: workflowUrl,
-      siteName: "AI Workflow Builder",
+      siteName: brand.name,
       images: [
         {
-          url: ogImageUrl,
-          width: 1200,
-          height: 630,
+          ...ogImage,
           alt: `${title} workflow visualization`,
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${title} | AI Workflow Builder`,
-      description: `View and explore the "${title}" workflow built with AI Workflow Builder.`,
-      images: [ogImageUrl],
+      title: `${title} | ${brand.name}`,
+      description: `View and explore the "${title}" workflow built with ${brand.name}.`,
+      images: [ogImage.url],
     },
   };
 }

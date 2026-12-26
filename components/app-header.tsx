@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { KomaIcon } from "@/components/icons/koma-icon";
+import { BrandLogo } from "@/brand/logo";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserMenu } from "@/components/workflows/user-menu";
 
@@ -25,10 +25,7 @@ export function AppHeader({
     <header className="border-b">
       <div className="mx-auto flex h-16 items-center justify-between gap-2 px-4 sm:px-6">
         <Link className="flex items-center gap-3 font-semibold" href="/">
-          <KomaIcon
-            className="h-16 w-24 rounded text-left"
-            text={["Agent", "Flows"]}
-          />
+          <BrandLogo />
         </Link>
 
         <Tabs className="min-w-0 overflow-x-auto" value={section}>

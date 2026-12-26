@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { AppHeader } from "@/components/app-header";
 import { AuthDialog } from "@/components/auth/dialog";
-import { KomaIcon } from "@/components/icons/koma-icon";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useOverview } from "@/hooks/use-overview";

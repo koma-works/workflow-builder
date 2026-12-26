@@ -1,6 +1,6 @@
-import { KomaIcon } from "@/components/icons/koma-icon";
+import { BrandMark } from "@/brand/logo";
 
 export function AiGatewayIcon({ className }: { className?: string }) {
-  return <KomaIcon className={className} />;
+  return <BrandMark className={className} />;
 }
 
