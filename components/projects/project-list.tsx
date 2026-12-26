@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { DiagramDialog } from "@/components/architecture-diagram/diagram-dialog";
+import { projectOnboardingDiagram } from "@/components/architecture-diagram/project-onboarding";
 import { IntegrationsOverlay } from "@/components/overlays/integrations-overlay";
 import { useOverlay } from "@/components/overlays/overlay-provider";
 import { Button } from "@/components/ui/button";
@@ -122,7 +124,8 @@ export function ProjectList() {
             Your Jira projects, with their tickets and pull requests
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+        <DiagramDialog diagram={projectOnboardingDiagram} label="Onboarding" />
         <Input
           aria-label="Search projects"
           className="w-full sm:w-64"

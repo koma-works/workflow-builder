@@ -91,13 +91,13 @@ export const softwareFactoryDiagram: ArchitectureDiagramData = {
       id: "jira-automation",
       title: "Jira Automation",
       subtitle: "Created or updated",
-      note: "sends the ticket key",
+      note: "sends key and address",
       x: 32,
       y: 206,
       width: 180,
       height: 72,
       description:
-        "An automation rule in Jira calls the webhook each time a ticket is created or updated. It sends only the ticket key, and the workflow reads the rest from Jira.",
+        "An automation rule in Jira calls the webhook each time a ticket is created or updated. It sends the ticket's key and address, and the workflow reads the rest from Jira.",
       footnote: "Send web request, with an API key",
     },
     {
@@ -128,16 +128,16 @@ export const softwareFactoryDiagram: ArchitectureDiagramData = {
     },
     {
       id: "webhook",
-      title: "Webhook URL",
-      subtitle: "One per workflow",
+      title: "Shared Jira Webhook",
+      subtitle: "Same for all groups",
       note: "needs an API key",
       x: 578,
       y: 64,
       width: 212,
       height: 72,
       description:
-        "Starts a workflow when another system calls it. The fields of the request, such as the ticket key, are available to every step.",
-      footnote: "Personal or group API key",
+        "Starts the tracking workflow of every group whose Jira connection can open the ticket. Each workflow also has its own webhook URL for calls from other systems.",
+      footnote: "/api/webhooks/jira-tickets",
     },
     {
       id: "ai-gateway",
@@ -190,7 +190,7 @@ export const softwareFactoryDiagram: ArchitectureDiagramData = {
       height: 72,
       stacked: true,
       description:
-        "Each agent gets a fresh copy of the repository in its own sandbox. One reviews the ticket against the code and docs, one writes the change, and one tests it.",
+        "Each agent gets a fresh copy of the repository in its own sandbox. One reviews the ticket against the code and docs, one writes the change, and one tests it. The review and the coding start with the notes that were saved when the repository was linked.",
       footnote: "Keys stay outside the sandbox",
     },
     {
