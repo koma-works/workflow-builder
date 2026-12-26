@@ -60,7 +60,7 @@ function hasAction(nodes: WorkflowNode[], ...actionTypes: string[]): boolean {
 
 /** Whether the workflow checks that a ticket is clear enough to start */
 export function validatesTicket(nodes: WorkflowNode[]): boolean {
-  return hasAction(nodes, "coding-agents/review-ticket");
+  return !hasAction(nodes, "coding-agents/run-coding-agent");
 }
 
 /** Whether the workflow reads a newly linked repository and saves what it learns */

@@ -49,6 +49,20 @@ const resendPlugin: IntegrationPlugin = {
       category: "Resend",
       stepFunction: "sendEmailStep",
       stepImportPath: "send-email",
+      approval: {
+        wording: {
+          verb: "Send",
+          doing: "Sending",
+          done: "sent",
+          one: "email",
+          many: "emails",
+        },
+        consequence: "Emails can't be unsent",
+        isFinal: true,
+        targetFields: ["emailTo", "emailCc", "emailBcc"],
+        titleField: "emailSubject",
+        editableFields: ["emailSubject", "emailBody"],
+      },
       outputFields: [{ field: "id", description: "Email ID" }],
       configFields: [
         {

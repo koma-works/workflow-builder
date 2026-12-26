@@ -3,10 +3,10 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ApprovalDock } from "@/components/workflow/approval-dock";
 import { NodeConfigPanel } from "@/components/workflow/node-config-panel";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api-client";
@@ -16,6 +16,7 @@ import {
   integrationsVersionAtom,
 } from "@/lib/integrations-store";
 import type { IntegrationType } from "@/lib/types/integration";
+import { cn } from "@/lib/utils";
 import {
   currentWorkflowIdAtom,
   currentWorkflowNameAtom,
@@ -24,6 +25,8 @@ import {
   hasSidebarBeenShownAtom,
   hasUnsavedChangesAtom,
   isGeneratingAtom,
+  agentSheetWidthAtom,
+  approvalDockHeightAtom,
   isPanelAnimatingAtom,
   isSavingAtom,
   isSidebarCollapsedAtom,
@@ -105,9 +108,8 @@ function checkNodeIntegration(
 
 const WorkflowEditor = ({ params }: WorkflowPageProps) => {
   const { workflowId } = use(params);
-  const searchParams = useSearchParams();
   const isMobile = useIsMobile();
-  const [isGenerating, setIsGenerating] = useAtom(isGeneratingAtom);
+  const isGenerating = useAtomValue(isGeneratingAtom);
   const [_isSaving, setIsSaving] = useAtom(isSavingAtom);
   const [nodes] = useAtom(nodesAtom);
   const [edges] = useAtom(edgesAtom);
@@ -141,6 +143,12 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
   // Start visible if sidebar has already been shown (switching between workflows)
   const [panelVisible, setPanelVisible] = useState(hasSidebarBeenShown);
   const [isDraggingResize, setIsDraggingResize] = useState(false);
+  // Space that the approval gate takes at the bottom of the panel
+  const [dockHeight, setDockHeight] = useAtom(approvalDockHeightAtom);
+  const agentSheetWidth = useAtomValue(agentSheetWidthAtom);
+  // Next to the agent's sheet, which covers the panel
+  const isFloating =
+    !isMobile && (panelCollapsed || !panelVisible || agentSheetWidth !== null);
   const isResizing = useRef(false);
   const hasReadCookies = useRef(false);
 
@@ -295,47 +303,6 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
     nodesRef.current = nodes;
   }, [nodes]);
 
-  // Helper function to generate workflow from AI
-  const generateWorkflowFromAI = useCallback(
-    async (prompt: string) => {
-      setIsGenerating(true);
-      setCurrentWorkflowId(workflowId);
-      setCurrentWorkflowName("AI Generated Workflow");
-
-      try {
-        const workflowData = await api.ai.generate(prompt);
-
-        // Clear selection on all nodes
-        const nodesWithoutSelection = (workflowData.nodes || []).map(
-          (node: WorkflowNode) => ({ ...node, selected: false })
-        );
-        setNodes(nodesWithoutSelection);
-        setEdges(workflowData.edges || []);
-        setCurrentWorkflowName(workflowData.name || "AI Generated Workflow");
-
-        await api.workflow.update(workflowId, {
-          name: workflowData.name,
-          description: workflowData.description,
-          nodes: workflowData.nodes,
-          edges: workflowData.edges,
-        });
-      } catch (error) {
-        console.error("Failed to generate workflow:", error);
-        toast.error("Failed to generate workflow");
-      } finally {
-        setIsGenerating(false);
-      }
-    },
-    [
-      workflowId,
-      setIsGenerating,
-      setCurrentWorkflowId,
-      setCurrentWorkflowName,
-      setNodes,
-      setEdges,
-    ]
-  );
-
   // Helper function to load existing workflow
   const loadExistingWorkflow = useCallback(async () => {
     try {
@@ -392,36 +359,19 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
 
   useEffect(() => {
     const loadWorkflowData = async () => {
-      const isGeneratingParam = searchParams?.get("generating") === "true";
-      const storedPrompt = sessionStorage.getItem("ai-prompt");
-      const storedWorkflowId = sessionStorage.getItem("generating-workflow-id");
-
       // Check if state is already loaded for this workflow
       if (currentWorkflowId === workflowId && nodes.length > 0) {
         return;
       }
 
-      // Check if we should generate from AI
-      if (
-        isGeneratingParam &&
-        storedPrompt &&
-        storedWorkflowId === workflowId
-      ) {
-        sessionStorage.removeItem("ai-prompt");
-        sessionStorage.removeItem("generating-workflow-id");
-        await generateWorkflowFromAI(storedPrompt);
-      } else {
-        await loadExistingWorkflow();
-      }
+      await loadExistingWorkflow();
     };
 
     loadWorkflowData();
   }, [
     workflowId,
-    searchParams,
     currentWorkflowId,
     nodes.length,
-    generateWorkflowFromAI,
     loadExistingWorkflow,
   ]);
 
@@ -628,11 +578,7 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
           updateNodeData({
             id: nodeStatus.nodeId,
             data: {
-              status: nodeStatus.status as
-                | "idle"
-                | "running"
-                | "success"
-                | "error",
+              status: nodeStatus.status as WorkflowNode["data"]["status"],
             },
           });
         }
@@ -667,6 +613,18 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
       }
     };
   }, [selectedExecutionId, updateNodeData]);
+
+  const getDockStyle = () => {
+    if (isMobile) {
+      return;
+    }
+    if (!isFloating) {
+      return { width: `${panelWidth}%` };
+    }
+    return agentSheetWidth
+      ? { right: `calc(${agentSheetWidth} + 1rem)` }
+      : undefined;
+  };
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
@@ -741,8 +699,24 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
               </button>
             )}
           </div>
-          <NodeConfigPanel />
+          <div className="size-full" style={{ paddingBottom: dockHeight }}>
+            <NodeConfigPanel />
+          </div>
         </div>
+      )}
+
+      {currentWorkflowId === workflowId && (
+        <ApprovalDock
+          className={cn(
+            "pointer-events-auto absolute right-0 bottom-0 z-30 flex max-h-[70dvh] flex-col border-t bg-background p-4",
+            isMobile && "inset-x-0 pb-[max(1rem,env(safe-area-inset-bottom))]",
+            isFloating && "right-4 bottom-4 w-[26rem] rounded-lg border shadow-lg"
+          )}
+          key={workflowId}
+          onHeightChange={setDockHeight}
+          style={getDockStyle()}
+          workflowId={workflowId}
+        />
       )}
 
       {/* Mobile: NodeConfigPanel renders the overlay trigger button */}

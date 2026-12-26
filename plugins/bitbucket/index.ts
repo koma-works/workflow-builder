@@ -431,6 +431,19 @@ const bitbucketPlugin: IntegrationPlugin = {
       category: "Bitbucket",
       stepFunction: "addPullRequestCommentStep",
       stepImportPath: "add-pull-request-comment",
+      approval: {
+        wording: {
+          verb: "Add",
+          doing: "Adding",
+          done: "added",
+          one: "pull request comment",
+          many: "pull request comments",
+        },
+        consequence: "Comments can be deleted, but people are notified at once",
+        isFinal: false,
+        targetFields: ["repositoryUrl", "pullRequestId"],
+        editableFields: ["content"],
+      },
       outputFields: [
         { field: "id", description: "Comment ID" },
         { field: "content", description: "Comment text" },
@@ -481,6 +494,19 @@ const bitbucketPlugin: IntegrationPlugin = {
       category: "Bitbucket",
       stepFunction: "mergePullRequestStep",
       stepImportPath: "merge-pull-request",
+      approval: {
+        wording: {
+          verb: "Merge",
+          doing: "Merging",
+          done: "merged",
+          one: "pull request",
+          many: "pull requests",
+        },
+        consequence: "A merge can't be undone from here",
+        isFinal: true,
+        targetFields: ["repositoryUrl", "pullRequestId"],
+        editableFields: [],
+      },
       outputFields: [
         { field: "id", description: "Pull request ID" },
         { field: "title", description: "Pull request title" },

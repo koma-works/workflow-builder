@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { CodeEditor } from "@/components/ui/code-editor";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getDefaultAskFirst } from "@/lib/action-approval";
 import { api } from "@/lib/api-client";
 import { integrationsAtom } from "@/lib/integrations-store";
 import type { IntegrationType } from "@/lib/types/integration";
@@ -407,8 +408,13 @@ export const PanelInner = () => {
       let newConfig = { ...selectedNode.data.config, [key]: value };
 
       // When action type changes, clear the integrationId since it may not be valid for the new action
-      if (key === "actionType" && selectedNode.data.config?.integrationId) {
-        newConfig = { ...newConfig, integrationId: undefined };
+      // and start with that action's own default for asking first
+      if (key === "actionType") {
+        newConfig = {
+          ...newConfig,
+          integrationId: undefined,
+          askFirst: getDefaultAskFirst(value),
+        };
       }
 
       updateNodeData({ id: selectedNode.id, data: { config: newConfig } });

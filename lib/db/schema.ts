@@ -160,7 +160,8 @@ export const workflowExecutionLogs = pgTable("workflow_execution_logs", {
   nodeType: text("node_type").notNull(),
   status: text("status")
     .notNull()
-    .$type<"pending" | "running" | "success" | "error">(),
+    // "waiting" is for an approval gate that has no answer yet
+    .$type<"pending" | "running" | "waiting" | "success" | "error">(),
   // biome-ignore lint/suspicious/noExplicitAny: JSONB type - structure validated at application level
   input: jsonb("input").$type<any>(),
   // biome-ignore lint/suspicious/noExplicitAny: JSONB type - structure validated at application level

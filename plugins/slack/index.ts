@@ -40,6 +40,19 @@ const slackPlugin: IntegrationPlugin = {
       category: "Slack",
       stepFunction: "sendSlackMessageStep",
       stepImportPath: "send-slack-message",
+      approval: {
+        wording: {
+          verb: "Send",
+          doing: "Sending",
+          done: "sent",
+          one: "Slack message",
+          many: "Slack messages",
+        },
+        consequence: "Slack messages can't be unsent from here",
+        isFinal: true,
+        targetFields: ["slackChannel"],
+        editableFields: ["slackMessage"],
+      },
       outputFields: [
         { field: "ts", description: "Message timestamp" },
         { field: "channel", description: "Channel ID" },

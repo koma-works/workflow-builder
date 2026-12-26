@@ -2,12 +2,14 @@
 
 import { useAtom } from "jotai";
 import {
+  Ban,
   Check,
   ChevronDown,
   ChevronRight,
   Clock,
   Copy,
   ExternalLink,
+  Hand,
   Loader2,
   Play,
   X,
@@ -16,6 +18,14 @@ import Image from "next/image";
 import type { JSX } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api-client";
+import {
+  APPROVAL_NODE_TYPE,
+  type ApprovalItem,
+  type ApprovalOutcome,
+  describeAction,
+  describeProgress,
+  getApprovalRecord,
+} from "@/lib/approval-shared";
 import {
   OUTPUT_DISPLAY_CONFIGS,
   type OutputDisplayConfig,
@@ -37,7 +47,7 @@ type ExecutionLog = {
   nodeId: string;
   nodeName: string;
   nodeType: string;
-  status: "pending" | "running" | "success" | "error";
+  status: "pending" | "running" | "waiting" | "success" | "error";
   startedAt: Date;
   completedAt: Date | null;
   duration: string | null;
@@ -49,7 +59,7 @@ type ExecutionLog = {
 type WorkflowExecution = {
   id: string;
   workflowId: string;
-  status: "pending" | "running" | "success" | "error" | "cancelled";
+  status: "pending" | "running" | "waiting" | "success" | "error" | "cancelled";
   input?: unknown;
   startedAt: Date;
   completedAt: Date | null;
@@ -101,7 +111,7 @@ function createExecutionLogsMap(logs: ExecutionLog[]): Record<
     nodeId: string;
     nodeName: string;
     nodeType: string;
-    status: "pending" | "running" | "success" | "error";
+    status: "pending" | "running" | "waiting" | "success" | "error";
     output?: unknown;
   }
 > {
@@ -111,7 +121,7 @@ function createExecutionLogsMap(logs: ExecutionLog[]): Record<
       nodeId: string;
       nodeName: string;
       nodeType: string;
-      status: "pending" | "running" | "success" | "error";
+      status: "pending" | "running" | "waiting" | "success" | "error";
       output?: unknown;
     }
   > = {};
@@ -407,6 +417,43 @@ function OutputDisplay({
   );
 }
 
+/** What a gate asks, or how it was answered. Null for a log of a normal step. */
+function getApprovalTitle(log: ExecutionLog): string | null {
+  if (log.nodeType !== APPROVAL_NODE_TYPE) {
+    return null;
+  }
+  const { items } = log.input as { items: ApprovalItem[] };
+  const outcome = log.output as ApprovalOutcome | null;
+  if (!outcome) {
+    return `Waiting for you: ${describeAction(
+      items,
+      items.map(({ id }) => id)
+    )}?`;
+  }
+  return log.status === "running"
+    ? describeProgress(items, outcome.approvedIds)
+    : getApprovalRecord(items, outcome);
+}
+
+function isDeclined(log: ExecutionLog): boolean {
+  return (
+    log.nodeType === APPROVAL_NODE_TYPE &&
+    (log.output as ApprovalOutcome | null)?.approvedIds.length === 0
+  );
+}
+
+function AnsweredBy({ log }: { log: ExecutionLog }) {
+  const answeredBy =
+    log.nodeType === APPROVAL_NODE_TYPE &&
+    (log.output as ApprovalOutcome | null)?.answeredBy;
+  if (!answeredBy) {
+    return null;
+  }
+  return (
+    <p className="text-muted-foreground text-xs">Answered by {answeredBy}</p>
+  );
+}
+
 // Component for rendering individual execution log entries
 function ExecutionLogEntry({
   log,
@@ -425,6 +472,9 @@ function ExecutionLogEntry({
   isFirst: boolean;
   isLast: boolean;
 }) {
+  const status = isDeclined(log) ? "declined" : log.status;
+  const approvalTitle = getApprovalTitle(log);
+
   return (
     <div className="relative flex gap-3" key={log.id}>
       {/* Timeline connector */}
@@ -435,10 +485,10 @@ function ExecutionLogEntry({
         <div
           className={cn(
             "z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-0",
-            getStatusDotClass(log.status)
+            getStatusDotClass(status)
           )}
         >
-          {getStatusIcon(log.status)}
+          {getStatusIcon(status)}
         </div>
         {!isLast && (
           <div className="absolute top-[calc(0.5rem+1.25rem)] bottom-0 w-px bg-border" />
@@ -461,8 +511,13 @@ function ExecutionLogEntry({
                 ) : (
                   <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 )}
-                <span className="truncate font-medium text-sm transition-colors group-hover:text-foreground">
-                  {log.nodeName || log.nodeType}
+                <span
+                  className={cn(
+                    "font-medium text-sm transition-colors group-hover:text-foreground",
+                    approvalTitle ? "break-words" : "truncate"
+                  )}
+                >
+                  {approvalTitle ?? (log.nodeName || log.nodeType)}
                 </span>
               </div>
             </div>
@@ -479,6 +534,7 @@ function ExecutionLogEntry({
 
         {isExpanded && (
           <div className="mt-2 mb-2 space-y-3 px-3">
+            <AnsweredBy log={log} />
             {log.input !== null && log.input !== undefined && (
               <CollapsibleSection copyData={log.input} title="Input">
                 <pre className="overflow-auto rounded-lg border bg-muted/50 p-3 font-mono text-xs leading-relaxed">
@@ -581,7 +637,7 @@ export function WorkflowRuns({
         nodeId: string;
         nodeName: string;
         nodeType: string;
-        status: "pending" | "running" | "success" | "error";
+        status: "pending" | "running" | "waiting" | "success" | "error";
         input: unknown;
         output: unknown;
         error: string | null;
@@ -641,7 +697,8 @@ export function WorkflowRuns({
 
     // Check if this is a new running execution that we haven't auto-expanded yet
     if (
-      latestExecution.status === "running" &&
+      (latestExecution.status === "running" ||
+        latestExecution.status === "waiting") &&
       latestExecution.id !== autoExpandedExecutionRef.current
     ) {
       // Mark this execution as auto-expanded
@@ -762,6 +819,10 @@ export function WorkflowRuns({
         return <X className="h-3 w-3 text-white" />;
       case "running":
         return <Loader2 className="h-3 w-3 animate-spin text-white" />;
+      case "waiting":
+        return <Hand className="h-3 w-3 text-white" />;
+      case "declined":
+        return <Ban className="h-3 w-3 text-white" />;
       default:
         return <Clock className="h-3 w-3 text-white" />;
     }
@@ -775,6 +836,8 @@ export function WorkflowRuns({
         return "bg-red-600";
       case "running":
         return "bg-blue-600";
+      case "waiting":
+        return "bg-orange-600";
       default:
         return "bg-muted-foreground";
     }
@@ -849,6 +912,11 @@ export function WorkflowRuns({
                   <span className="font-semibold text-sm">
                     Run #{executions.length - index}
                   </span>
+                  {execution.status === "waiting" && (
+                    <span className="font-medium text-warning text-xs">
+                      Waiting for you
+                    </span>
+                  )}
                   {singleNodeName && (
                     <span className="min-w-0 truncate rounded-full border px-2 py-0.5 text-muted-foreground text-xs">
                       Only {singleNodeName}

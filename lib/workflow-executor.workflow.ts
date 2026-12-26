@@ -3,16 +3,23 @@
  * This executor captures step executions through the workflow SDK for better observability
  */
 
+import { createHook } from "workflow";
 import {
   preValidateConditionExpression,
   validateConditionExpression,
 } from "@/lib/condition-validator";
+import {
+  type ApprovalDecision,
+  ASK_FIRST_KEY,
+  getApprovalToken,
+} from "./approval-shared";
 import { fillProjectFields } from "./project-fields";
 import {
   getActionLabel,
   getStepImporter,
   type StepImporter,
 } from "./step-registry";
+import { closeApprovalStep, openApprovalStep } from "./steps/approval";
 import type { StepContext } from "./steps/step-handler";
 import { triggerStep } from "./steps/trigger";
 import { getErrorMessageAsync } from "./utils";
@@ -415,6 +422,20 @@ function processTemplates(
   return processed;
 }
 
+/** An approved step runs with the settings that the person saw */
+type ApprovedStep = {
+  config: Record<string, unknown>;
+  onDone: (success: boolean) => void;
+};
+
+function asksFirst(node: WorkflowNode | undefined): boolean {
+  return (
+    node?.data.type === "action" &&
+    node.data.enabled !== false &&
+    node.data.config?.[ASK_FIRST_KEY] === "true"
+  );
+}
+
 /**
  * Main workflow executor function
  */
@@ -486,12 +507,132 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
     return node.data.type;
   }
 
+  // Fills in the references of a step, but keeps the condition unprocessed for
+  // special handling
+  function getProcessedConfig(node: WorkflowNode): Record<string, unknown> {
+    const { condition, ...config } = node.data.config ?? {};
+    const processedConfig = processTemplates(
+      config,
+      outputs,
+      singleNode?.referenceValues
+    );
+    if (condition !== undefined) {
+      processedConfig.condition = condition;
+    }
+    return processedConfig;
+  }
+
+  /**
+   * Shows the steps to a person and waits, for as long as it takes. Runs the
+   * approved ones. The others are skipped, with the steps that follow them.
+   */
+  async function askThenExecute(
+    stepNodes: WorkflowNode[],
+    visited: Set<string>
+  ): Promise<void> {
+    const steps = stepNodes.map((node) => ({
+      id: node.id,
+      name: getNodeName(node),
+      config: getProcessedConfig(node),
+    }));
+
+    let approvalId: string;
+    let decision: ApprovalDecision;
+    try {
+      if (!executionId) {
+        throw new Error("A step that asks first needs a recorded run");
+      }
+      approvalId = crypto.randomUUID();
+      const hook = createHook<ApprovalDecision>({
+        token: getApprovalToken(approvalId),
+      });
+      // Registers the hook, so the answer can't come before the run listens
+      await hook.getConflict();
+      await openApprovalStep({ approvalId, executionId, steps });
+      decision = await hook;
+    } catch (error) {
+      // Without an answer, nothing runs
+      const message = await getErrorMessageAsync(error);
+      for (const { id } of steps) {
+        results[id] = {
+          success: false,
+          error: `Could not ask for approval: ${message}`,
+        };
+      }
+      return;
+    }
+
+    const { approvedIds, edits } = decision;
+    const failedIds: string[] = [];
+    const ended: Promise<void>[] = [];
+    const branches: Promise<void>[] = [];
+    for (const { id, name, config } of steps) {
+      if (!approvedIds.includes(id)) {
+        // References to a skipped step are empty, like those to a disabled one
+        outputs[id.replace(/[^a-zA-Z0-9]/g, "_")] = { label: name, data: null };
+        continue;
+      }
+      ended.push(
+        new Promise((resolve) => {
+          const onDone = (success: boolean) => {
+            if (!success) {
+              failedIds.push(id);
+            }
+            resolve();
+          };
+          branches.push(
+            executeNode(id, visited, {
+              config: { ...config, ...edits[id] },
+              onDone,
+            })
+          );
+        })
+      );
+    }
+    if (ended.length > 0) {
+      // Records the result without waiting for the steps that follow
+      const close = Promise.all(ended).then(() =>
+        closeApprovalStep({ approvalId, failedIds })
+      );
+      await Promise.all([...branches, close]);
+    }
+  }
+
+  /** Executes nodes in parallel. Those that ask first share one approval gate. */
+  async function executeNodes(
+    nodeIds: string[],
+    visited: Set<string>
+  ): Promise<void> {
+    const askingNodes = singleNode
+      ? []
+      : [...new Set(nodeIds)]
+          .filter((id) => !visited.has(id))
+          .map((id) => nodeMap.get(id))
+          .filter((node): node is WorkflowNode => asksFirst(node));
+    // Another branch that leads here must not run the step while it waits
+    for (const { id } of askingNodes) {
+      visited.add(id);
+    }
+
+    const branches = nodeIds
+      .filter((id) => !askingNodes.some((node) => node.id === id))
+      .map((id) => executeNode(id, visited));
+    if (askingNodes.length > 0) {
+      branches.push(askThenExecute(askingNodes, visited));
+    }
+    await Promise.all(branches);
+  }
+
   // Helper to execute a single node
   // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Node execution requires type checking and error handling
-  async function executeNode(nodeId: string, visited: Set<string> = new Set()) {
+  async function executeNode(
+    nodeId: string,
+    visited: Set<string> = new Set(),
+    approved?: ApprovedStep
+  ) {
     console.log("[Workflow Executor] Executing node:", nodeId);
 
-    if (visited.has(nodeId)) {
+    if (visited.has(nodeId) && !approved) {
       console.log("[Workflow Executor] Node already visited, skipping");
       return; // Prevent cycles
     }
@@ -515,9 +656,7 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
       };
 
       const nextNodes = edgesBySource.get(nodeId) || [];
-      await Promise.all(
-        nextNodes.map((nextNodeId) => executeNode(nextNodeId, visited))
-      );
+      await executeNodes(nextNodes, visited);
       return;
     }
 
@@ -598,21 +737,7 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
           return;
         }
 
-        // Process templates in config, but keep condition unprocessed for special handling
-        const configWithoutCondition = { ...config };
-        const originalCondition = config.condition;
-        configWithoutCondition.condition = undefined;
-
-        const processedConfig = processTemplates(
-          configWithoutCondition,
-          outputs,
-          singleNode?.referenceValues
-        );
-
-        // Add back the original condition (unprocessed)
-        if (originalCondition !== undefined) {
-          processedConfig.condition = originalCondition;
-        }
+        const processedConfig = approved?.config ?? getProcessedConfig(node);
 
         // Build step context for logging (stepHandler will handle the logging)
         const stepContext: StepContext = {
@@ -684,6 +809,7 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
         label: node.data.label || nodeId,
         data: result.data,
       };
+      approved?.onDone(result.success);
 
       console.log("[Workflow Executor] Node execution completed:", {
         nodeId,
@@ -714,9 +840,7 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
               "next nodes in parallel"
             );
             // Execute all next nodes in parallel
-            await Promise.all(
-              nextNodes.map((nextNodeId) => executeNode(nextNodeId, visited))
-            );
+            await executeNodes(nextNodes, visited);
           } else {
             console.log(
               "[Workflow Executor] Condition is false, skipping next nodes"
@@ -731,9 +855,7 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
             "next nodes in parallel"
           );
           // Execute all next nodes in parallel
-          await Promise.all(
-            nextNodes.map((nextNodeId) => executeNode(nextNodeId, visited))
-          );
+          await executeNodes(nextNodes, visited);
         }
       }
     } catch (error) {
@@ -744,6 +866,7 @@ export async function executeWorkflow(input: WorkflowExecutionInput) {
         error: errorMessage,
       };
       results[nodeId] = errorResult;
+      approved?.onDone(false);
       // Note: stepHandler already logged the error for action steps
       // Trigger steps don't throw, so this catch is mainly for unexpected errors
     }

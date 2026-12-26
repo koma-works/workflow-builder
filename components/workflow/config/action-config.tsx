@@ -7,6 +7,7 @@ import { ConfigureConnectionOverlay } from "@/components/overlays/add-connection
 import { AiGatewayConsentOverlay } from "@/components/overlays/ai-gateway-consent-overlay";
 import { useOverlay } from "@/components/overlays/overlay-provider";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { CodeEditor } from "@/components/ui/code-editor";
 import { IntegrationIcon } from "@/components/ui/integration-icon";
 import { IntegrationSelector } from "@/components/ui/integration-selector";
@@ -28,7 +29,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { getActionApproval } from "@/lib/action-approval";
 import { aiGatewayStatusAtom } from "@/lib/ai-gateway/state";
+import { ASK_FIRST_KEY } from "@/lib/approval-shared";
 import {
   integrationsAtom,
   integrationsVersionAtom,
@@ -483,6 +486,8 @@ export function ActionConfig({
   // Get dynamic config fields for plugin actions
   const pluginAction = actionType ? findActionById(actionType) : null;
 
+  const approval = getActionApproval(actionType);
+
   // Determine the integration type for the current action
   const integrationType: IntegrationType | undefined = useMemo(() => {
     if (!actionType) {
@@ -654,6 +659,31 @@ export function ActionConfig({
           fields={pluginAction.configFields}
           onUpdateConfig={handlePluginUpdateConfig}
         />
+      )}
+
+      {approval && (
+        <div className="flex items-start gap-3 rounded-md border p-3">
+          <Checkbox
+            aria-describedby="askFirst-help"
+            checked={config?.[ASK_FIRST_KEY] === "true"}
+            className="mt-0.5"
+            disabled={disabled}
+            id={ASK_FIRST_KEY}
+            onCheckedChange={(checked) =>
+              onUpdateConfig(ASK_FIRST_KEY, checked === true ? "true" : "false")
+            }
+          />
+          <div className="space-y-1">
+            <Label htmlFor={ASK_FIRST_KEY}>Ask before this step</Label>
+            <p
+              className="text-muted-foreground text-xs"
+              id="askFirst-help"
+            >
+              The run waits here until someone approves. {approval.consequence}.
+              If you decline, the steps after this one are skipped too.
+            </p>
+          </div>
+        </div>
       )}
     </>
   );

@@ -95,9 +95,9 @@ function updateNodesStatus(
   nodes: WorkflowNode[],
   updateNodeData: (update: {
     id: string;
-    data: { status?: "idle" | "running" | "success" | "error" };
+    data: Pick<WorkflowNode["data"], "status">;
   }) => void,
-  status: "idle" | "running" | "success" | "error"
+  status: WorkflowNode["data"]["status"]
 ) {
   for (const node of nodes) {
     updateNodeData({ id: node.id, data: { status } });
@@ -387,7 +387,7 @@ type ExecuteTestWorkflowParams = {
   nodes: WorkflowNode[];
   updateNodeData: (update: {
     id: string;
-    data: { status?: "idle" | "running" | "success" | "error" };
+    data: Pick<WorkflowNode["data"], "status">;
   }) => void;
   pollingIntervalRef: React.MutableRefObject<NodeJS.Timeout | null>;
   setIsExecuting: (value: boolean) => void;
@@ -435,11 +435,7 @@ async function executeTestWorkflow({
           updateNodeData({
             id: nodeStatus.nodeId,
             data: {
-              status: nodeStatus.status as
-                | "idle"
-                | "running"
-                | "success"
-                | "error",
+              status: nodeStatus.status as WorkflowNode["data"]["status"],
             },
           });
         }
@@ -479,7 +475,7 @@ type WorkflowHandlerParams = {
   edges: WorkflowEdge[];
   updateNodeData: (update: {
     id: string;
-    data: { status?: "idle" | "running" | "success" | "error" };
+    data: Pick<WorkflowNode["data"], "status">;
   }) => void;
   isExecuting: boolean;
   setIsExecuting: (value: boolean) => void;

@@ -8,7 +8,6 @@ const SECTIONS = [
   { value: "workflows", label: "Workflows", href: "/" },
   { value: "projects", label: "Projects", href: "/projects" },
   { value: "tickets", label: "Tickets", href: "/tickets" },
-  { value: "agents", label: "Agents", href: null },
   { value: "docs", label: "Docs", href: null },
 ] as const;
 
@@ -55,7 +54,6 @@ export function AppHeader({
         </Tabs>
 
         <div className="flex items-center justify-center gap-4">
-        
           <UserMenu />
         </div>
       </div>

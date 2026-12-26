@@ -590,7 +590,20 @@ ${stepBody}
     const stepFnName =
       nodeToStepName.get(nodeId) || sanitizeStepName(nodeLabel);
 
-    const lines: string[] = [`${indent}// ${nodeLabel}`];
+    const lines: string[] = [];
+    if (nodeConfig.askFirst === "true") {
+      imports.add("import { createHook } from 'workflow';");
+      const hookName = `approval_${sanitizeVarName(nodeId)}`;
+      lines.push(
+        `${indent}// Waits for a yes. Call resumeHook(token, { approved: true }) from 'workflow/api'`,
+        `${indent}const ${hookName} = createHook<{ approved: boolean }>();`,
+        `${indent}console.log(${JSON.stringify(`${nodeLabel} needs your approval:`)}, ${hookName}.token);`,
+        `${indent}if (!(await ${hookName}).approved) {`,
+        `${indent}  throw new FatalError(${JSON.stringify(`${nodeLabel} was declined`)});`,
+        `${indent}}`
+      );
+    }
+    lines.push(`${indent}// ${nodeLabel}`);
 
     // Check if this node's output is used by any downstream node
     const outputIsUsed = usedNodeOutputs.has(nodeId);

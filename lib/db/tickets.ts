@@ -122,37 +122,57 @@ export async function confirmJiraTicket(
     );
 }
 
-/** Hides the ticket from connections that can't open it any more */
+/**
+ * Hides the ticket from these connections, and deletes it when no other
+ * connection shows it. Returns whether any of them showed it.
+ */
 export async function hideJiraTicket(
   ticket: TicketRef,
   integrationIds: string[]
-): Promise<void> {
+): Promise<boolean> {
   if (integrationIds.length === 0) {
-    return;
+    return false;
   }
-  await db
-    .delete(jiraTicketConnections)
-    .where(
-      and(
-        inArray(jiraTicketConnections.ticketId, ticketIdQuery(ticket)),
-        inArray(jiraTicketConnections.integrationId, integrationIds)
+  return await db.transaction(async (tx) => {
+    // Waits for another group that is saving the ticket right now, so that its
+    // copy isn't deleted
+    const [saved] = await tx
+      .select({ id: jiraTickets.id })
+      .from(jiraTickets)
+      .where(ticketCondition(ticket))
+      .for("update");
+    if (!saved) {
+      return false;
+    }
+    const hidden = await tx
+      .delete(jiraTicketConnections)
+      .where(
+        and(
+          eq(jiraTicketConnections.ticketId, saved.id),
+          inArray(jiraTicketConnections.integrationId, integrationIds)
+        )
       )
-    );
-  await deleteUnusedJiraTickets();
+      .returning({ id: jiraTicketConnections.integrationId });
+    await tx
+      .delete(jiraTickets)
+      .where(and(eq(jiraTickets.id, saved.id), isUnused()));
+    return hidden.length > 0;
+  });
+}
+
+/** SQL condition: no connection shows the ticket */
+function isUnused(): SQL {
+  return notExists(
+    db
+      .select({ id: jiraTicketConnections.ticketId })
+      .from(jiraTicketConnections)
+      .where(eq(jiraTicketConnections.ticketId, jiraTickets.id))
+  );
 }
 
 /** Deletes the tickets that no connection shows */
 export async function deleteUnusedJiraTickets(): Promise<void> {
-  await db
-    .delete(jiraTickets)
-    .where(
-      notExists(
-        db
-          .select({ id: jiraTicketConnections.ticketId })
-          .from(jiraTicketConnections)
-          .where(eq(jiraTicketConnections.ticketId, jiraTickets.id))
-      )
-    );
+  await db.delete(jiraTickets).where(isUnused());
 }
 
 /**

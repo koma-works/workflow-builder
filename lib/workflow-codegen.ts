@@ -983,6 +983,24 @@ export function generateWorkflowCode(
     return lines;
   }
 
+  /** Pauses before a step that asks first. Declining ends the branch. */
+  function generateApprovalCode(
+    nodeId: string,
+    label: string,
+    indent: string
+  ): string[] {
+    const hookName = `approval_${nodeId.replace(/[^a-zA-Z0-9]/g, "_")}`;
+    return [
+      `${indent}// Waits for a yes. Call resumeHook(token, { approved: true }) from 'workflow/api'`,
+      `${indent}const ${hookName} = createHook<{ approved: boolean }>();`,
+      `${indent}console.log(${JSON.stringify(`${label} needs your approval:`)}, ${hookName}.token);`,
+      `${indent}if (!(await ${hookName}).approved) {`,
+      `${indent}  return;`,
+      `${indent}}`,
+      "",
+    ];
+  }
+
   /**
    * Generate a single action call with await
    */
@@ -999,7 +1017,12 @@ export function generateWorkflowCode(
       `import { ${stepInfo.functionName} } from '${stepInfo.importPath}';`
     );
 
-    const lines: string[] = [`${indent}// ${actionLabel}`];
+    const lines: string[] = [];
+    if (node.data.config?.askFirst === "true") {
+      imports.add("import { createHook } from 'workflow';");
+      lines.push(...generateApprovalCode(node.id, actionLabel, indent));
+    }
+    lines.push(`${indent}// ${actionLabel}`);
     if (configParams.length > 0) {
       lines.push(`${indent}await ${stepInfo.functionName}({`);
       lines.push(...configParams);
@@ -1152,7 +1175,11 @@ export function generateWorkflowCode(
   }
 
   // Keys to exclude from generated code (internal app fields)
-  const EXCLUDED_CONFIG_KEYS = new Set(["actionType", "integrationId"]);
+  const EXCLUDED_CONFIG_KEYS = new Set([
+    "actionType",
+    "askFirst",
+    "integrationId",
+  ]);
 
   // A list would lose its structure inside a string, so pass a reference as is
   function formatStringParam(key: string, value: string): string {

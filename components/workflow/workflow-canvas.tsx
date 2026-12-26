@@ -16,7 +16,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "@/components/ai-elements/canvas";
 import { Connection } from "@/components/ai-elements/connection";
 import { Controls } from "@/components/ai-elements/controls";
-import { AIPrompt } from "@/components/ai-elements/prompt";
 import { WorkflowToolbar } from "@/components/workflow/workflow-toolbar";
 import "@xyflow/react/dist/style.css";
 
@@ -28,6 +27,8 @@ import {
   currentWorkflowIdAtom,
   edgesAtom,
   hasUnsavedChangesAtom,
+  agentSheetWidthAtom,
+  canvasFitAtom,
   isGeneratingAtom,
   isPanelAnimatingAtom,
   isTransitioningFromHomepageAtom,
@@ -85,6 +86,8 @@ export function WorkflowCanvas() {
   const currentWorkflowId = useAtomValue(currentWorkflowIdAtom);
   const [showMinimap] = useAtom(showMinimapAtom);
   const rightPanelWidth = useAtomValue(rightPanelWidthAtom);
+  const agentSheetWidth = useAtomValue(agentSheetWidthAtom);
+  const canvasFit = useAtomValue(canvasFitAtom);
   const isPanelAnimating = useAtomValue(isPanelAnimatingAtom);
   const [isTransitioningFromHomepage, setIsTransitioningFromHomepage] = useAtom(
     isTransitioningFromHomepageAtom
@@ -202,6 +205,28 @@ export function WorkflowCanvas() {
       hadRealNodesRef.current = false;
     }
   }, [currentWorkflowId, hasRealNodes, fitView]);
+
+  // Show all steps after the agent changed them
+  useEffect(() => {
+    if (canvasFit > 0) {
+      setTimeout(() => {
+        fitView({ maxZoom: 1, padding: 0.2, duration: 300 });
+      }, 0);
+    }
+  }, [canvasFit, fitView]);
+
+  // Keep the start of a new workflow in view next to the agent's sheet
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the sheet moves it
+  useEffect(() => {
+    if (hasRealNodes) {
+      return;
+    }
+    // After the canvas has its new width
+    const timer = setTimeout(() => {
+      fitView({ maxZoom: 1, minZoom: 0.5, padding: 0.2, duration: 200 });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [agentSheetWidth]);
 
   // Keyboard shortcut for fit view (Cmd+/ or Ctrl+/)
   useEffect(() => {
@@ -526,7 +551,8 @@ export function WorkflowCanvas() {
       data-testid="workflow-canvas"
       style={{
         opacity: isCanvasReady ? 1 : 0,
-        width: rightPanelWidth ? `calc(100% - ${rightPanelWidth})` : "100%",
+        // What is right of the canvas, and what covers it there
+        width: `max(24rem, calc(100% - max(${rightPanelWidth ?? "0%"}, ${agentSheetWidth ?? "0%"})))`,
         transition: isPanelAnimating
           ? "width 300ms ease-out, opacity 300ms"
           : "opacity 300ms",
@@ -572,9 +598,6 @@ export function WorkflowCanvas() {
           <MiniMap bgColor="var(--sidebar)" nodeStrokeColor="var(--border)" />
         )}
       </Canvas>
-
-      {/* AI Prompt */}
-      {currentWorkflowId && <AIPrompt workflowId={currentWorkflowId} />}
 
       {/* Context Menu */}
       <WorkflowContextMenu

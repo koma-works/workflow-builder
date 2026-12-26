@@ -52,6 +52,20 @@ const fcmPlugin: IntegrationPlugin = {
       category: "Firebase (FCM)",
       stepFunction: "sendPushNotificationStep",
       stepImportPath: "send-push-notification",
+      approval: {
+        wording: {
+          verb: "Send",
+          doing: "Sending",
+          done: "sent",
+          one: "push notification",
+          many: "push notifications",
+        },
+        consequence: "Push notifications can't be unsent",
+        isFinal: true,
+        targetFields: [],
+        titleField: "title",
+        editableFields: ["title", "body"],
+      },
       outputFields: [
         { field: "successCount", description: "Number of devices accepted" },
         { field: "failureCount", description: "Number of devices that failed" },
@@ -185,6 +199,20 @@ const fcmPlugin: IntegrationPlugin = {
       category: "Firebase (FCM)",
       stepFunction: "sendTopicNotificationStep",
       stepImportPath: "send-topic-notification",
+      approval: {
+        wording: {
+          verb: "Send",
+          doing: "Sending",
+          done: "sent",
+          one: "topic notification",
+          many: "topic notifications",
+        },
+        consequence: "Push notifications can't be unsent",
+        isFinal: true,
+        targetFields: ["topic", "condition"],
+        titleField: "title",
+        editableFields: ["title", "body"],
+      },
       outputFields: [
         { field: "messageId", description: "FCM message ID" },
         { field: "target", description: "Topic or condition that was used" },

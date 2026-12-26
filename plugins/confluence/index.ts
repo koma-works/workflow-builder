@@ -269,6 +269,19 @@ const confluencePlugin: IntegrationPlugin = {
       category: "Confluence",
       stepFunction: "addPageCommentStep",
       stepImportPath: "add-page-comment",
+      approval: {
+        wording: {
+          verb: "Add",
+          doing: "Adding",
+          done: "added",
+          one: "Confluence comment",
+          many: "Confluence comments",
+        },
+        consequence: "Comments can be deleted, but people are notified at once",
+        isFinal: false,
+        targetFields: ["pageId"],
+        editableFields: ["body"],
+      },
       outputFields: [
         { field: "id", description: "Comment ID" },
         { field: "pageId", description: "Page ID" },

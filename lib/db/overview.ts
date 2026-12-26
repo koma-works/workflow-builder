@@ -4,6 +4,7 @@ import { and, count, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
 import { groupLogoUrl } from "../groups-shared";
 import type { OverviewGroup, OverviewWorkflow } from "../overview-shared";
 import { SINGLE_NODE_RUN_KEY } from "../single-node-run";
+import { runStatus } from "./approvals";
 import {
   listGroupsForUser,
   resolveActiveGroupId,
@@ -56,7 +57,8 @@ async function getOverviewGroups(userId: string): Promise<OverviewGroup[]> {
 
 /**
  * The workflows in the user's list, each with the run that tells its status:
- * the newest active run, otherwise the newest finished one. Workflows with an
+ * the newest run that waits for approval, otherwise the newest active run,
+ * otherwise the newest finished one. Workflows with an
  * active run come first.
  */
 async function getOverviewWorkflows(
@@ -84,7 +86,7 @@ async function getOverviewWorkflows(
     db
       .selectDistinctOn([workflowExecutions.workflowId], {
         workflowId: workflowExecutions.workflowId,
-        status: workflowExecutions.status,
+        status: runStatus,
         startedAt: workflowExecutions.startedAt,
         completedAt: workflowExecutions.completedAt,
         stepName: sql<
@@ -96,6 +98,7 @@ async function getOverviewWorkflows(
       .orderBy(
         workflowExecutions.workflowId,
         desc(isActiveRun),
+        desc(sql`${runStatus} = 'waiting'`),
         desc(workflowExecutions.startedAt)
       ),
     db

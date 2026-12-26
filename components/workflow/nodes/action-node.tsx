@@ -9,6 +9,7 @@ import {
   Database,
   EyeOff,
   GitBranch,
+  Hand,
   ListTree,
   XCircle,
   Zap,
@@ -159,7 +160,7 @@ const getProviderLogo = (actionType: string) => {
 const StatusBadge = ({
   status,
 }: {
-  status?: "idle" | "running" | "success" | "error";
+  status?: "idle" | "waiting" | "running" | "success" | "error";
 }) => {
   // Don't show badge for idle or running (running has BorderBeam animation)
   if (!status || status === "idle" || status === "running") {
@@ -170,10 +171,17 @@ const StatusBadge = ({
     <div
       className={cn(
         "absolute top-2 right-2 rounded-full p-1",
+        status === "waiting" && "bg-orange-500/50",
         status === "success" && "bg-green-500/50",
         status === "error" && "bg-red-500/50"
       )}
     >
+      {status === "waiting" && (
+        <>
+          <Hand aria-hidden="true" className="size-3.5 text-white" />
+          <span className="sr-only">Waiting for you</span>
+        </>
+      )}
       {status === "success" && (
         <Check className="size-3.5 text-white" strokeWidth={2.5} />
       )}

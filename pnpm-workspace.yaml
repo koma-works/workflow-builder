@@ -1,3 +1,4 @@
+ignoreWorkspaceRootCheck: true
 packages:
   - '.'
 # pnpm 11+ blocks dependency build scripts unless they are approved here.

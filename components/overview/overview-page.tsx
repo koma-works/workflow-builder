@@ -122,7 +122,7 @@ export function OverviewPage() {
     // for the canvas, so this page has its own scroll area
     <div className="pointer-events-auto h-dvh overflow-y-auto bg-background">
       <AppHeader section="workflows" />
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 pt-10 pb-24 sm:px-6">
         {isPending && !session && (
           <div className="flex justify-center py-24">
             <Spinner className="size-6" />

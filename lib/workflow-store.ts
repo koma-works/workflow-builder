@@ -3,6 +3,7 @@ import { applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
 import { atom } from "jotai";
 import { api } from "./api-client";
 import type { SingleNodeRunRequest } from "./single-node-run";
+import { getErrorMessage } from "./utils";
 
 export type WorkflowNodeType = "trigger" | "action" | "add";
 
@@ -11,7 +12,7 @@ export type WorkflowNodeData = {
   description?: string;
   type: WorkflowNodeType;
   config?: Record<string, unknown>;
-  status?: "idle" | "running" | "success" | "error";
+  status?: "idle" | "waiting" | "running" | "success" | "error";
   enabled?: boolean; // Whether the step is enabled (defaults to true)
   onClick?: () => void; // For the "add" node type
 };
@@ -47,6 +48,10 @@ export const showMinimapAtom = atom(false);
 export const selectedExecutionIdAtom = atom<string | null>(null);
 export const rightPanelWidthAtom = atom<string | null>(null);
 export const isPanelAnimatingAtom = atom<boolean>(false);
+// Width of the agent's sheet over the canvas, or null while it is closed
+export const agentSheetWidthAtom = atom<string | null>(null);
+// Height in pixels of the approval that waits at the bottom, 0 without one
+export const approvalDockHeightAtom = atom(0);
 export const hasSidebarBeenShownAtom = atom<boolean>(false);
 export const isSidebarCollapsedAtom = atom<boolean>(false);
 export const isTransitioningFromHomepageAtom = atom<boolean>(false);
@@ -71,7 +76,7 @@ export type ExecutionLogEntry = {
   nodeId: string;
   nodeName: string;
   nodeType: string;
-  status: "pending" | "running" | "success" | "error";
+  status: "pending" | "running" | "waiting" | "success" | "error";
   output?: unknown;
 };
 
@@ -105,14 +110,16 @@ export const autosaveAtom = atom(
       }
     };
 
+    // It holds an older copy, which must not replace this one
+    if (autosaveTimeoutId) {
+      clearTimeout(autosaveTimeoutId);
+    }
+
     if (options?.immediate) {
       // Save immediately (for add/delete/connect operations)
       await saveFunc();
     } else {
       // Debounce for typing operations
-      if (autosaveTimeoutId) {
-        clearTimeout(autosaveTimeoutId);
-      }
       autosaveTimeoutId = setTimeout(saveFunc, AUTOSAVE_DELAY);
     }
   }
@@ -292,7 +299,7 @@ export const updateNodeDataAtom = atom(
 );
 
 // Helper function to update templates in a config object when a node label changes
-function updateTemplatesInConfig(
+export function updateTemplatesInConfig(
   config: Record<string, unknown>,
   nodeId: string,
   oldLabel: string,
@@ -441,6 +448,71 @@ export const deleteSelectedItemsAtom = atom(null, (get, set) => {
   // Trigger immediate autosave
   set(autosaveAtom, { immediate: true });
 });
+
+// Counts the changes after which the canvas should show all steps again
+export const canvasFitAtom = atom(0);
+
+// Puts a changed version of the open workflow on the canvas and saves it.
+// Returns why it couldn't be saved.
+export const replaceWorkflowAtom = atom(
+  null,
+  async (
+    get,
+    set,
+    {
+      name,
+      description,
+      nodes,
+      edges,
+    }: {
+      name: string;
+      description?: string;
+      nodes: WorkflowNode[];
+      edges: WorkflowEdge[];
+    }
+  ): Promise<string | null> => {
+    const workflowId = get(currentWorkflowIdAtom);
+    if (!workflowId) {
+      return "No workflow is open";
+    }
+    const history = get(historyAtom);
+    set(historyAtom, [
+      ...history,
+      { nodes: get(nodesAtom), edges: get(edgesAtom) },
+    ]);
+    set(futureAtom, []);
+
+    set(nodesAtom, nodes);
+    set(edgesAtom, edges);
+    set(currentWorkflowNameAtom, name);
+    if (!nodes.some(({ id }) => id === get(selectedNodeAtom))) {
+      set(selectedNodeAtom, null);
+    }
+    if (!edges.some(({ id }) => id === get(selectedEdgeAtom))) {
+      set(selectedEdgeAtom, null);
+    }
+    set(hasUnsavedChangesAtom, true);
+    set(canvasFitAtom, (count) => count + 1);
+
+    // A save that waits holds the version before this one
+    if (autosaveTimeoutId) {
+      clearTimeout(autosaveTimeoutId);
+    }
+    try {
+      await api.workflow.update(workflowId, {
+        name,
+        description,
+        nodes,
+        edges,
+      });
+    } catch (error) {
+      console.error("Failed to save the changed workflow:", error);
+      return getErrorMessage(error);
+    }
+    set(hasUnsavedChangesAtom, false);
+    return null;
+  }
+);
 
 export const clearWorkflowAtom = atom(null, (get, set) => {
   // Save current state to history before making changes

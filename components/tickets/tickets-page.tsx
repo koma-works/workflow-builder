@@ -28,6 +28,7 @@ import { getErrorMessage } from "@/lib/utils";
 import { getRelativeTime } from "@/lib/utils/time";
 import { EXAMPLE_LABEL, getTicketExamples } from "@/lib/workflow-examples";
 import { JiraSetupDialog } from "./jira-setup-dialog";
+import { JiraStatusBadge } from "./jira-status-badge";
 
 function matches(ticket: SavedTicket, search: string): boolean {
   const { key, summary, project, labels, status } = ticket;
@@ -92,9 +93,10 @@ function TicketRow({
           ))}
         </ul>
       </div>
-      <span className="w-fit max-w-full truncate rounded border px-1.5 text-sm">
-        {ticket.status}
-      </span>
+
+
+      <JiraStatusBadge status={ticket.status} statusCategory={ticket.statusCategory} />
+
       {run ? (
         <Link
           className="min-w-0 hover:underline"

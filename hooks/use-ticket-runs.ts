@@ -10,7 +10,11 @@ const ACTIVE_INTERVAL = 5000;
 export function isActiveRun(
   run: Pick<TicketRun, "status"> | undefined
 ): boolean {
-  return run?.status === "running" || run?.status === "pending";
+  return (
+    run?.status === "running" ||
+    run?.status === "pending" ||
+    run?.status === "waiting"
+  );
 }
 
 /** Loads again every few seconds while a run is active and the tab is visible */

@@ -23,6 +23,9 @@ import { getInitializationExample } from "@/lib/workflow-examples";
 import { LinkRepositoryDialog } from "./link-repository-dialog";
 
 function getRunLabel(run: RepositoryRun): string {
+  if (run.status === "waiting") {
+    return "Waiting for you";
+  }
   if (isActiveRun(run)) {
     return `Reading the code, started ${getRelativeTime(run.startedAt)}`;
   }

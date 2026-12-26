@@ -79,6 +79,19 @@ const webflowPlugin: IntegrationPlugin = {
       category: "Webflow",
       stepFunction: "publishSiteStep",
       stepImportPath: "publish-site",
+      approval: {
+        wording: {
+          verb: "Publish",
+          doing: "Publishing",
+          done: "published",
+          one: "site",
+          many: "sites",
+        },
+        consequence: "The live site is replaced at once and can't be reverted from here",
+        isFinal: true,
+        targetFields: ["siteId"],
+        editableFields: [],
+      },
       outputFields: [
         { field: "publishedDomains", description: "Array of published domain URLs" },
         { field: "publishedToSubdomain", description: "Whether published to Webflow subdomain" },

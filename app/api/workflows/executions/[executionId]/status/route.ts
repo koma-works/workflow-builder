@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { APPROVAL_NODE_TYPE, type ApprovalItem } from "@/lib/approval-shared";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getWorkflowAccess } from "@/lib/db/groups";
@@ -7,8 +8,19 @@ import { workflowExecutionLogs, workflowExecutions } from "@/lib/db/schema";
 
 type NodeStatus = {
   nodeId: string;
-  status: "pending" | "running" | "success" | "error";
+  status: "idle" | "waiting" | "pending" | "running" | "success" | "error";
 };
+
+/** An approval gate gives its status to the steps that it asks about */
+function getApprovalStatuses(
+  log: typeof workflowExecutionLogs.$inferSelect
+): NodeStatus[] {
+  const { items } = log.input as { items: ApprovalItem[] };
+  return items.map(({ id }) => ({
+    nodeId: id,
+    status: log.status === "waiting" ? "waiting" : "idle",
+  }));
+}
 
 export async function GET(
   request: Request,
@@ -50,13 +62,21 @@ export async function GET(
     });
 
     // Map logs to node statuses
-    const nodeStatuses: NodeStatus[] = logs.map((log) => ({
-      nodeId: log.nodeId,
-      status: log.status,
-    }));
+    // (those of approval gates come first, so the steps' own status wins)
+    const isApproval = (log: (typeof logs)[number]) =>
+      log.nodeType === APPROVAL_NODE_TYPE;
+    const nodeStatuses: NodeStatus[] = [
+      ...logs.filter(isApproval).flatMap(getApprovalStatuses),
+      ...logs
+        .filter((log) => !isApproval(log))
+        .map((log) => ({ nodeId: log.nodeId, status: log.status })),
+    ];
 
     return NextResponse.json({
       status: execution.status,
+      startedAt: execution.startedAt.toISOString(),
+      completedAt: execution.completedAt?.toISOString() ?? null,
+      error: execution.error,
       nodeStatuses,
     });
   } catch (error) {

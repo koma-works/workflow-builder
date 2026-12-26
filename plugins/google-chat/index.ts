@@ -42,6 +42,19 @@ const googleChatPlugin: IntegrationPlugin = {
       category: "Google Chat",
       stepFunction: "postMessageStep",
       stepImportPath: "post-message",
+      approval: {
+        wording: {
+          verb: "Send",
+          doing: "Sending",
+          done: "sent",
+          one: "Google Chat message",
+          many: "Google Chat messages",
+        },
+        consequence: "Google Chat messages can't be unsent from here",
+        isFinal: true,
+        targetFields: [],
+        editableFields: ["message"],
+      },
       outputFields: [
         { field: "messageName", description: "Message resource name" },
         { field: "threadName", description: "Thread resource name" },

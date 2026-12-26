@@ -110,7 +110,7 @@ export type TicketRun = {
   ticketKey: string;
   workflowId: string;
   workflowName: string;
-  status: "pending" | "running" | "success" | "error" | "cancelled";
+  status: "pending" | "running" | "waiting" | "success" | "error" | "cancelled";
   startedAt: string;
   completedAt: string | null;
 };

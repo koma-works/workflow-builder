@@ -5,6 +5,11 @@ import { getRelativeTime } from "@/lib/utils/time";
 const STATUS = {
   pending: { label: "Running", dot: "bg-primary", text: "text-link" },
   running: { label: "Running", dot: "bg-primary", text: "text-link" },
+  waiting: {
+    label: "Waiting for you",
+    dot: "bg-warning",
+    text: "text-warning",
+  },
   success: {
     label: "Succeeded",
     dot: "bg-green-600",
@@ -53,7 +58,7 @@ export function RunStatus({
   return (
     <div>
       <p className={cn("flex items-center gap-2 font-medium text-sm", text)}>
-        {isActive ? (
+        {isActive && run.status !== "waiting" ? (
           <ActiveDot />
         ) : (
           <span

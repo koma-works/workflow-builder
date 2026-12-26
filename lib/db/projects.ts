@@ -21,6 +21,7 @@ import {
   type TicketRun,
 } from "../projects-shared";
 import type { IntegrationType } from "../types/integration";
+import { runStatus } from "./approvals";
 import {
   accessibleWorkflowCondition,
   activeGroupIntegrationCondition,
@@ -209,7 +210,7 @@ export async function listTicketRuns(
       ticketKey,
       workflowId: workflows.id,
       workflowName: workflows.name,
-      status: workflowExecutions.status,
+      status: runStatus,
       startedAt: workflowExecutions.startedAt,
       completedAt: workflowExecutions.completedAt,
     })
@@ -254,7 +255,7 @@ export async function listRepositoryRuns(
       repositoryUrl: url,
       workflowId: workflows.id,
       workflowName: workflows.name,
-      status: workflowExecutions.status,
+      status: runStatus,
       startedAt: workflowExecutions.startedAt,
       completedAt: workflowExecutions.completedAt,
     })

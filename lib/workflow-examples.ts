@@ -1,6 +1,6 @@
 /**
  * Example workflows. For Jira tickets: one saves the tickets that have a label
- * each time they change, the other validates one ticket when it is started.
+ * each time they change and removes those that lost it, the other validates one ticket when it is started.
  * For projects: one that reads a repository when it is linked.
  */
 import { findActionById } from "@/plugins";
@@ -10,7 +10,7 @@ import type { WorkflowNode } from "./workflow-store";
 type ExampleWorkflow = Omit<WorkflowData, "id">;
 type Connection = { id: string; type: string; groupId?: string | null };
 
-/** The label that tickets need to be saved. Changed in the HasLabel step. */
+/** The label that tickets need. Changed in the HasLabel and NoLabel steps. */
 export const EXAMPLE_LABEL = "ai-ready";
 
 const TICKET_ID = "{{@webhook:TicketWebhook.ticket_id}}";
@@ -53,7 +53,7 @@ function edge(source: string, target: string) {
 
 const TRACK_TICKETS: ExampleWorkflow = {
   name: "Track Jira tickets",
-  description: `Runs when Jira calls /api/webhooks/jira-tickets. Saves the ticket and its project to the Tickets page if it has the label ${EXAMPLE_LABEL}.`,
+  description: `Runs when Jira calls /api/webhooks/jira-tickets. Saves the ticket and its project to the Tickets page if it has the label ${EXAMPLE_LABEL}, and removes it from there if it doesn't.`,
   nodes: [
     webhook(["ticket_id", "ticket_url"]),
     node(
@@ -65,7 +65,7 @@ const TRACK_TICKETS: ExampleWorkflow = {
     node(
       "label",
       "HasLabel",
-      { x: 600, y: 0 },
+      { x: 600, y: -150 },
       {
         actionType: "Condition",
         condition: `{{@ticket:GetTicket.labels}}.includes("${EXAMPLE_LABEL}")`,
@@ -74,9 +74,27 @@ const TRACK_TICKETS: ExampleWorkflow = {
     node(
       "save",
       "SaveTicket",
-      { x: 900, y: 0 },
+      { x: 900, y: -150 },
       {
         actionType: "jira/save-jira-ticket",
+        issueKey: "{{@ticket:GetTicket.key}}",
+      }
+    ),
+    node(
+      "no-label",
+      "NoLabel",
+      { x: 600, y: 150 },
+      {
+        actionType: "Condition",
+        condition: `{{@ticket:GetTicket.labels}}.includes("${EXAMPLE_LABEL}") === false`,
+      }
+    ),
+    node(
+      "remove",
+      "RemoveTicket",
+      { x: 900, y: 150 },
+      {
+        actionType: "jira/remove-jira-ticket",
         issueKey: "{{@ticket:GetTicket.key}}",
       }
     ),
@@ -85,6 +103,8 @@ const TRACK_TICKETS: ExampleWorkflow = {
     edge("webhook", "ticket"),
     edge("ticket", "label"),
     edge("label", "save"),
+    edge("ticket", "no-label"),
+    edge("no-label", "remove"),
   ],
 };
 

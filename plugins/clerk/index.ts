@@ -200,6 +200,19 @@ const clerkPlugin: IntegrationPlugin = {
       category: "Clerk",
       stepFunction: "clerkDeleteUserStep",
       stepImportPath: "delete-user",
+      approval: {
+        wording: {
+          verb: "Delete",
+          doing: "Deleting",
+          done: "deleted",
+          one: "user",
+          many: "users",
+        },
+        consequence: "Deleted users can't be restored",
+        isFinal: true,
+        targetFields: ["userId"],
+        editableFields: [],
+      },
       outputFields: [{ field: "deleted", description: "Deletion success" }],
       configFields: [
         {

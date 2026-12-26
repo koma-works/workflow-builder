@@ -1,0 +1,403 @@
+import "server-only";
+
+import { tool } from "ai";
+import { z } from "zod";
+import { ASK_FIRST_KEY } from "@/lib/approval-shared";
+import { getAgentRun, listAgentRuns } from "@/lib/db/agent";
+import { getAccessibleWorkflow } from "@/lib/db/groups";
+import { getOverview } from "@/lib/db/overview";
+import {
+  countRepositories,
+  listProjectConnections,
+  listProjectRepositories,
+  type ProjectScope,
+} from "@/lib/db/projects";
+import { listJiraTickets } from "@/lib/db/tickets";
+import { getJiraSiteHost, searchTickets } from "@/lib/projects/jira";
+import { ProjectError } from "@/lib/projects/project-error";
+import { getWebhookFields } from "@/lib/ticket-launch";
+import { upgradeNodes } from "@/lib/upgrade-nodes";
+import { redactSensitiveData } from "@/lib/utils/redact";
+import type { WorkflowNode } from "@/lib/workflow-store";
+import type { AgentSource, ReadResult } from "./agent-shared";
+import { getBuildingRules } from "./building-rules";
+
+const MAX_WORKFLOWS = 100;
+const MAX_RUNS = 30;
+const MAX_TICKETS = 30;
+const MAX_TEXT = 1500;
+const MAX_QUOTE = 300;
+
+type Run = Awaited<ReturnType<typeof listAgentRuns>>[number];
+
+function shorten(value: unknown, max = MAX_TEXT): string | undefined {
+  if (value === null || value === undefined) {
+    return;
+  }
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return text.length > max ? `${text.slice(0, max)}...` : text;
+}
+
+/** What the logs show is what the agent may read, so secrets are hidden */
+function readLogValue(value: unknown): string | undefined {
+  return shorten(redactSensitiveData(value));
+}
+
+/**
+ * A tool that reads. It must not throw, so that the model can say what went
+ * wrong. The page uses the sources, the model doesn't need them twice.
+ */
+function readTool<Input>(definition: {
+  description: string;
+  inputSchema: z.ZodType<Input>;
+  read: (input: Input) => Promise<ReadResult>;
+}) {
+  const { description, inputSchema, read } = definition;
+  return tool<Input, ReadResult, Record<string, unknown>>({
+    description,
+    inputSchema,
+    execute: async (input) => {
+      try {
+        return await read(input);
+      } catch (error) {
+        if (error instanceof ProjectError) {
+          return { data: { error: error.message }, sources: [] };
+        }
+        console.error("[Agent] A tool failed:", error);
+        return { data: { error: "This couldn't be loaded" }, sources: [] };
+      }
+    },
+    toModelOutput: ({ output }) => ({
+      type: "text",
+      value: JSON.stringify(output.data),
+    }),
+  });
+}
+
+function workflowSource(workflow: {
+  id: string;
+  name: string;
+  description: string | null;
+  updatedAt: Date | string;
+}): AgentSource {
+  return {
+    cite: `workflow:${workflow.id}`,
+    title: workflow.name,
+    kind: "Workflow",
+    at: new Date(workflow.updatedAt).toISOString(),
+    url: `/workflows/${workflow.id}`,
+    quote: workflow.description || undefined,
+  };
+}
+
+/** The run and its workflow, because an answer can be about either */
+function runSources(run: Run): AgentSource[] {
+  return [
+    {
+      cite: `run:${run.id}`,
+      title: run.workflowName,
+      kind: "Run",
+      at: run.startedAt.toISOString(),
+      // The hash tells runs of 1 workflow apart
+      url: `/workflows/${run.workflowId}#run-${run.id}`,
+      quote: shorten(run.error, MAX_QUOTE),
+    },
+    {
+      cite: `workflow:${run.workflowId}`,
+      title: run.workflowName,
+      kind: "Workflow",
+      at: run.workflowUpdatedAt.toISOString(),
+      url: `/workflows/${run.workflowId}`,
+    },
+  ];
+}
+
+function toRunData({
+  completedAt,
+  startedAt,
+  error,
+  workflowUpdatedAt: _workflowUpdatedAt,
+  ...run
+}: Run) {
+  return {
+    ...run,
+    startedAt: startedAt.toISOString(),
+    completedAt: completedAt?.toISOString() ?? null,
+    error: shorten(error),
+  };
+}
+
+function describeStep({ id, data }: WorkflowNode) {
+  return {
+    id,
+    name: data.label || data.config?.actionType || data.type,
+    action: data.config?.actionType,
+    asksFirst: data.config?.[ASK_FIRST_KEY] === "true",
+    isOff: data.enabled === false,
+  };
+}
+
+async function readWorkflow(
+  userId: string,
+  workflowId: string
+): Promise<ReadResult> {
+  const found = await getAccessibleWorkflow(workflowId, userId);
+  if (!found) {
+    return { data: { error: "Workflow not found" }, sources: [] };
+  }
+  const { workflow } = found;
+  const nodes = upgradeNodes(workflow.nodes as WorkflowNode[]);
+  const trigger = nodes.find(({ data }) => data.type === "trigger");
+  return {
+    data: {
+      id: workflow.id,
+      name: workflow.name,
+      description: workflow.description,
+      trigger: trigger?.data.config?.triggerType,
+      schedule: trigger?.data.config?.scheduleCron,
+      inputFields: getWebhookFields(nodes),
+      steps: nodes
+        .filter(({ data }) => data.type === "action")
+        .map(describeStep),
+      edges: workflow.edges.map(({ source, target }) => `${source}>${target}`),
+    },
+    sources: [workflowSource(workflow)],
+  };
+}
+
+async function readRun(userId: string, runId: string): Promise<ReadResult> {
+  const run = await getAgentRun(userId, runId);
+  if (!run) {
+    return { data: { error: "Run not found" }, sources: [] };
+  }
+  const { steps, input, ...summary } = run;
+  return {
+    data: {
+      ...toRunData(summary),
+      input: readLogValue(input),
+      steps: steps.map((step) => ({
+        ...step,
+        output: readLogValue(step.output),
+        error: shorten(step.error),
+      })),
+    },
+    sources: runSources(summary),
+  };
+}
+
+async function readSavedTickets(
+  scope: ProjectScope,
+  search: string
+): Promise<ReadResult> {
+  const words = search.toLowerCase().split(" ").filter(Boolean);
+  const tickets = (await listJiraTickets(scope, 500))
+    .filter((ticket) => {
+      const text = [
+        ticket.ticketKey,
+        ticket.summary,
+        ticket.projectName,
+        ticket.status,
+        ticket.assignee,
+        ...ticket.labels,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return words.every((word) => text.includes(word));
+    })
+    .slice(0, MAX_TICKETS);
+  return {
+    data: tickets.map((ticket) => ({
+      key: ticket.ticketKey,
+      summary: ticket.summary,
+      description: shorten(ticket.description),
+      status: ticket.status,
+      priority: ticket.priority,
+      assignee: ticket.assignee,
+      labels: ticket.labels,
+      url: ticket.url,
+      updatedAt: ticket.jiraUpdatedAt.toISOString(),
+    })),
+    sources: tickets.map((ticket) => ({
+      cite: `ticket:${ticket.ticketKey}`,
+      title: `${ticket.ticketKey} ${ticket.summary}`,
+      kind: "Ticket",
+      at: ticket.jiraUpdatedAt.toISOString(),
+      url: ticket.url,
+      quote: shorten(ticket.description, MAX_QUOTE),
+    })),
+  };
+}
+
+/** Projects with a linked repository, as on the Projects page */
+async function readProjects(scope: ProjectScope): Promise<ReadResult> {
+  const projects = await countRepositories(scope);
+  const data = await Promise.all(
+    projects.map(async ({ site, projectKey }) => {
+      const repositories = await listProjectRepositories(scope, {
+        site,
+        projectKey,
+      });
+      return {
+        projectKey,
+        site,
+        repositories: repositories.map(({ info }) => ({
+          name: info.fullName,
+          url: info.url,
+          defaultBranch: info.defaultBranch,
+        })),
+      };
+    })
+  );
+  return { data, sources: [] };
+}
+
+/** The Jira connection of the group that can read the project's site */
+async function findJiraConnection(
+  scope: ProjectScope,
+  projectKey: string
+): Promise<string> {
+  const [projects, connections] = await Promise.all([
+    countRepositories(scope),
+    listProjectConnections(scope, ["jira"]),
+  ]);
+  const site = projects.find((row) => row.projectKey === projectKey)?.site;
+  if (!site) {
+    throw new ProjectError("No project with this key is linked", 404);
+  }
+  for (const { id } of connections) {
+    const host = await getJiraSiteHost(id).catch(() => null);
+    if (host === site) {
+      return id;
+    }
+  }
+  throw new ProjectError("No Jira connection can read this project", 404);
+}
+
+async function readJiraTickets(
+  scope: ProjectScope,
+  filter: { projectKey: string; search: string; includeDone: boolean }
+): Promise<ReadResult> {
+  const projectKey = filter.projectKey.toUpperCase();
+  const connectionId = await findJiraConnection(scope, projectKey);
+  const { tickets, hasMore } = await searchTickets(connectionId, projectKey, {
+    search: filter.search,
+    includeDone: filter.includeDone,
+    statuses: null,
+    assignee: null,
+  });
+  const shown = tickets.slice(0, MAX_TICKETS);
+  return {
+    data: {
+      hasMore: hasMore || tickets.length > shown.length,
+      tickets: shown.map((ticket) => ({
+        ...ticket,
+        description: shorten(ticket.description),
+      })),
+    },
+    sources: shown.map((ticket) => ({
+      cite: `ticket:${ticket.key}`,
+      title: `${ticket.key} ${ticket.summary}`,
+      kind: "Ticket",
+      at: ticket.updated ?? new Date().toISOString(),
+      url: ticket.url,
+      quote: shorten(ticket.description, MAX_QUOTE),
+    })),
+  };
+}
+
+/** The tools that read. They see what the person sees in the active group */
+export function createServerTools(scope: ProjectScope) {
+  const { userId } = scope;
+  return {
+    list_workflows: readTool({
+      description:
+        "List the person's workflows with their id, description and latest run",
+      inputSchema: z.object({}),
+      read: async () => {
+        const { workflows } = await getOverview(userId);
+        const shown = workflows.slice(0, MAX_WORKFLOWS);
+        return {
+          data: { total: workflows.length, workflows: shown },
+          sources: shown.map(workflowSource),
+        };
+      },
+    }),
+    get_workflow: readTool({
+      description:
+        "Get a workflow's trigger, input fields and steps. asksFirst steps pause the run until a person agrees",
+      inputSchema: z.object({ workflowId: z.string() }),
+      read: ({ workflowId }) => readWorkflow(userId, workflowId),
+    }),
+    list_runs: readTool({
+      description:
+        "List runs of the person's workflows, newest first. Status waiting means that the run is paused until a person agrees",
+      inputSchema: z.object({
+        workflowId: z.string().optional(),
+        status: z
+          .enum([
+            "pending",
+            "running",
+            "waiting",
+            "success",
+            "error",
+            "cancelled",
+          ])
+          .optional(),
+        limit: z.number().int().min(1).max(MAX_RUNS).default(10),
+      }),
+      read: async (filter) => {
+        const runs = await listAgentRuns(scope, filter);
+        return { data: runs.map(toRunData), sources: runs.flatMap(runSources) };
+      },
+    }),
+    get_run: readTool({
+      description:
+        "Get one run with the output and error of each step. Use it to explain why a run failed",
+      inputSchema: z.object({ runId: z.string() }),
+      read: ({ runId }) => readRun(userId, runId),
+    }),
+    search_saved_tickets: readTool({
+      description:
+        "Search the Jira tickets that workflows saved, last changed first. Fast, but only has saved tickets",
+      inputSchema: z.object({
+        search: z
+          .string()
+          .describe("Words in the key, title, status, assignee or labels")
+          .default(""),
+      }),
+      read: ({ search }) => readSavedTickets(scope, search),
+    }),
+    list_projects: readTool({
+      description:
+        "List the linked Jira projects with their repositories, URLs and default branches",
+      inputSchema: z.object({}),
+      read: () => readProjects(scope),
+    }),
+    search_jira_tickets: readTool({
+      description:
+        "Search the tickets of 1 linked project in Jira itself, by words or ticket key",
+      inputSchema: z.object({
+        projectKey: z.string(),
+        search: z.string().default(""),
+        includeDone: z.boolean().default(false),
+      }),
+      read: (filter) => readJiraTickets(scope, filter),
+    }),
+    get_building_rules: readTool({
+      description:
+        "Get the rules, triggers and actions for making a new workflow with change_workflow",
+      inputSchema: z.object({}),
+      read: async () => ({ data: getBuildingRules(), sources: [] }),
+    }),
+    complete_plan_step: tool({
+      description:
+        "Tick a step of the plan the person approved. Call it right after each step is done",
+      inputSchema: z.object({
+        step: z.number().int().min(1).describe("Number of the step, from 1"),
+      }),
+      execute: ({ step }) => ({ step }),
+    }),
+  };
+}
+
+export type AgentServerTools = ReturnType<typeof createServerTools>;

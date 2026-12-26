@@ -127,6 +127,20 @@ const stripePlugin: IntegrationPlugin = {
       category: "Stripe",
       stepFunction: "createInvoiceStep",
       stepImportPath: "create-invoice",
+      approval: {
+        wording: {
+          verb: "Create",
+          doing: "Creating",
+          done: "created",
+          one: "invoice",
+          many: "invoices",
+        },
+        consequence: "A finalized invoice can be voided, but not deleted",
+        isFinal: true,
+        targetFields: ["customerId"],
+        titleField: "description",
+        editableFields: ["description", "lineItems"],
+      },
       outputFields: [
         { field: "id", description: "Invoice ID" },
         { field: "number", description: "Invoice number" },

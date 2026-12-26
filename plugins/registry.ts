@@ -1,3 +1,4 @@
+import type { ApprovalWording } from "@/lib/approval-shared";
 import type { IntegrationType } from "@/lib/types/integration";
 import { LEGACY_ACTION_MAPPINGS } from "./legacy-mappings";
 
@@ -119,6 +120,31 @@ export type OutputDisplayConfig =
 };
 
 /**
+ * Action Approval
+ * Lets a run ask a person before the action, and says what the approval gate shows
+ */
+export type ActionApproval = {
+  // "Send 2 emails", "Sending 2 emails", "2 emails sent"
+  wording: ApprovalWording;
+
+  // One line, without end punctuation, on whether it can be undone
+  consequence: string;
+
+  // Whether it can't be undone. New steps with a final action ask by default
+  isFinal: boolean;
+
+  // Config fields that hold who or what the action is for. Without a value in
+  // any of them, the gate shows the name of the connection
+  targetFields: string[];
+
+  // Config field shown after the target, such as the subject of an email
+  titleField?: string;
+
+  // Config fields that can be changed with "Edit first"
+  editableFields: string[];
+};
+
+/**
  * Action Definition
  * Describes a single action provided by a plugin
  */
@@ -148,6 +174,9 @@ export type PluginAction = {
 
   // Output display configuration (how to render output in workflow runs panel)
   outputConfig?: OutputDisplayConfig;
+
+  // Set this when the action can't be undone, or when others notice it at once
+  approval?: ActionApproval;
 
   // Code generation template (the actual template string, not a path)
   // Optional - if not provided, will fall back to auto-generated template

@@ -193,6 +193,29 @@ const jiraPlugin: IntegrationPlugin = {
       ],
     },
     {
+      slug: "remove-jira-ticket",
+      label: "Remove Ticket",
+      description:
+        "Remove a Jira ticket from the Tickets page. The ticket in Jira stays as it is.",
+      category: "Jira",
+      stepFunction: "removeJiraTicketStep",
+      stepImportPath: "remove-jira-ticket",
+      outputFields: [
+        { field: "key", description: "Issue key" },
+        { field: "removed", description: "False when it wasn't on the page" },
+      ],
+      configFields: [
+        {
+          key: "issueKey",
+          label: "Issue Key",
+          type: "template-input",
+          placeholder: "PROJ-123 or {{NodeName.key}}",
+          example: "PROJ-123",
+          required: true,
+        },
+      ],
+    },
+    {
       slug: "search-jira-issues",
       label: "Search Issues",
       description: "Find Jira issues with a JQL query",
@@ -298,6 +321,19 @@ const jiraPlugin: IntegrationPlugin = {
       category: "Jira",
       stepFunction: "addJiraCommentStep",
       stepImportPath: "add-jira-comment",
+      approval: {
+        wording: {
+          verb: "Add",
+          doing: "Adding",
+          done: "added",
+          one: "Jira comment",
+          many: "Jira comments",
+        },
+        consequence: "Comments can be deleted, but people are notified at once",
+        isFinal: false,
+        targetFields: ["issueKey"],
+        editableFields: ["body"],
+      },
       outputFields: [
         { field: "id", description: "Comment ID" },
         { field: "issueKey", description: "Issue key" },

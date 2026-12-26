@@ -92,7 +92,12 @@ async function logStepComplete(
 /**
  * Internal fields to strip from logged input
  */
-const INTERNAL_FIELDS = ["_context", "actionType", "integrationId"] as const;
+const INTERNAL_FIELDS = [
+  "_context",
+  "actionType",
+  "askFirst",
+  "integrationId",
+] as const;
 
 /**
  * Strip internal fields from input for logging (we don't want to log internal metadata)

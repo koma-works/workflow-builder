@@ -1,7 +1,13 @@
 // Shared (client and server) types for the overview page
 
 export type OverviewRun = {
-  status: "pending" | "running" | "success" | "error" | "cancelled";
+  status:
+    | "pending"
+    | "running"
+    | "waiting"
+    | "success"
+    | "error"
+    | "cancelled";
   startedAt: string;
   completedAt: string | null;
   /** Set when the run was for this step only */
@@ -17,7 +23,7 @@ export type OverviewWorkflow = {
   isShared: boolean;
   isOwner: boolean;
   activeRunCount: number;
-  /** The newest active run, otherwise the newest finished one */
+  /** The run that tells the workflow's status: a waiting, active or finished one */
   run: OverviewRun | null;
 
 };

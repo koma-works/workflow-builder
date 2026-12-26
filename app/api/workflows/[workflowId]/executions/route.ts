@@ -1,7 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { runStatus } from "@/lib/db/approvals";
 import { accessibleWorkflowCondition } from "@/lib/db/groups";
 import { workflowExecutions, workflows } from "@/lib/db/schema";
 
@@ -35,11 +36,12 @@ export async function GET(
     }
 
     // Fetch executions
-    const executions = await db.query.workflowExecutions.findMany({
-      where: eq(workflowExecutions.workflowId, workflowId),
-      orderBy: [desc(workflowExecutions.startedAt)],
-      limit: 50,
-    });
+    const executions = await db
+      .select({ ...getTableColumns(workflowExecutions), status: runStatus })
+      .from(workflowExecutions)
+      .where(eq(workflowExecutions.workflowId, workflowId))
+      .orderBy(desc(workflowExecutions.startedAt))
+      .limit(50);
 
     return NextResponse.json(executions);
   } catch (error) {
