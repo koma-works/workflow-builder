@@ -7,21 +7,18 @@ import type { Project, TicketRun } from "@/lib/projects-shared";
 
 const ACTIVE_INTERVAL = 5000;
 
-export function isActiveRun(run: TicketRun | undefined): boolean {
+export function isActiveRun(
+  run: Pick<TicketRun, "status"> | undefined
+): boolean {
   return run?.status === "running" || run?.status === "pending";
 }
 
-/**
- * The newest run of each ticket, by ticket key. Loads again while one of them
- * is running and the browser tab is visible.
- */
-export function useTicketRuns(project: Project) {
-  const { data, isLoading, reload } = useLoad(
-    `${project.connectionId}/${project.key}`,
-    () => api.project.getRuns(project.key, project.connectionId)
-  );
-  const hasActiveRun = data?.some(isActiveRun) ?? false;
-
+/** Loads again every few seconds while a run is active and the tab is visible */
+export function useReloadWhileActive(
+  hasActiveRun: boolean,
+  isLoading: boolean,
+  reload: () => Promise<void>
+) {
   useEffect(() => {
     if (!hasActiveRun || isLoading) {
       return;
@@ -38,6 +35,18 @@ export function useTicketRuns(project: Project) {
       document.removeEventListener("visibilitychange", reloadIfVisible);
     };
   }, [hasActiveRun, isLoading, reload]);
+}
+
+/**
+ * The newest run of each ticket, by ticket key. Loads again while one of them
+ * is running and the browser tab is visible.
+ */
+export function useTicketRuns(project: Project) {
+  const { data, isLoading, reload } = useLoad(
+    `${project.connectionId}/${project.key}`,
+    () => api.project.getRuns(project.key, project.connectionId)
+  );
+  useReloadWhileActive(data?.some(isActiveRun) ?? false, isLoading, reload);
 
   return {
     runs: new Map(data?.map((run) => [run.ticketKey, run])),

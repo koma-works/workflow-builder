@@ -7,6 +7,7 @@ import {
   type AiGatewayCredentials,
   getMissingFieldsError,
 } from "../credentials";
+import { getKnowledgePrompt } from "../knowledge";
 
 type RunCodingAgentResult =
   | {
@@ -31,6 +32,8 @@ export type RunCodingAgentCoreInput = {
   agentModel?: string;
   agentInstructions?: string;
   timeoutMinutes?: number | string;
+  // Not a setting. What an earlier step saved about the repository.
+  repositoryNotes?: string;
 };
 
 export type RunCodingAgentInput = StepInput &
@@ -127,6 +130,7 @@ async function stepHandler(
     "Implement the ticket below in the current repository.",
     "Before you change anything, read the repository's docs folder, README and contributor docs for the parts that concern this ticket. Follow its conventions, and run its relevant checks before you finish.",
     "Leave your changes in the working tree. Do not push, switch branches or open a pull request, because that happens after you finish.",
+    input.repositoryNotes,
     input.agentInstructions?.trim(),
     `<ticket>\n${title}\n\n${description}\n</ticket>`,
   ]
@@ -301,9 +305,14 @@ export async function runCodingAgentStep(
 
   return withStepLogging(input, async () => {
     const message = getMissingFieldsError(credentials);
-    return message
-      ? { success: false, error: { message } }
-      : await stepHandler(input, credentials);
+    if (message) {
+      return { success: false, error: { message } };
+    }
+    const repositoryNotes = await getKnowledgePrompt(
+      credentials,
+      input.repositoryUrl
+    );
+    return await stepHandler({ ...input, repositoryNotes }, credentials);
   });
 }
 runCodingAgentStep.maxRetries = 0;

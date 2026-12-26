@@ -127,7 +127,7 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
 
     const action = findActionById(actionType);
     const integrationType: IntegrationType | undefined =
-      (action?.integration as IntegrationType | undefined) ||
+      action?.connectionType ||
       SYSTEM_ACTION_INTEGRATIONS[actionType];
 
     if (!integrationType) return;

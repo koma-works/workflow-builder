@@ -5,6 +5,7 @@ import {
   completeAction,
   openPullRequest,
   type PullRequestTarget,
+  readRepositoryNotes,
   startAction,
   type TestReport,
 } from "../pull-request-agents";
@@ -169,7 +170,7 @@ function formatReport(report: TestReport, round: number, maxRounds: number) {
   );
 }
 
-function getBuildTask(settings: Settings): AgentTask {
+function getBuildTask(settings: Settings, repositoryNotes: string): AgentTask {
   return {
     kind: "build",
     name: "Build",
@@ -180,6 +181,7 @@ function getBuildTask(settings: Settings): AgentTask {
       "Before you change anything, read the repository's docs folder, README and contributor docs for the parts that concern this ticket. Follow its conventions, and run its relevant checks before you finish.",
       "Leave your changes in the working tree. Do not push, switch branches or open a pull request, because that happens after you finish.",
       "End with a short Markdown list of what you changed, for the person who reviews the pull request.",
+      repositoryNotes,
       settings.agentInstructions,
       settings.ticket
     ),
@@ -246,7 +248,10 @@ async function buildAndTest(
 ): Promise<BuildAndTestPullRequestResult> {
   const { target, maxRounds } = settings;
 
-  const build = await runAgent(target, getBuildTask(settings));
+  const build = await runAgent(
+    target,
+    getBuildTask(settings, await readRepositoryNotes(target))
+  );
   if (!build.changed) {
     throw new Error(
       `The coding agent made no changes, so there is no pull request. ${build.summary}`.trim()

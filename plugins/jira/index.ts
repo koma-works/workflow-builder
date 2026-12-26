@@ -147,8 +147,38 @@ const jiraPlugin: IntegrationPlugin = {
         { field: "priority", description: "Priority" },
         { field: "assignee", description: "Assignee display name" },
         { field: "reporter", description: "Reporter display name" },
+        { field: "projectKey", description: "Project key" },
+        { field: "projectName", description: "Project name" },
         { field: "labels", description: "Array of labels" },
         { field: "comments", description: "Comments as returned by Jira" },
+        { field: "url", description: "URL to view the issue" },
+      ],
+      configFields: [
+        {
+          key: "issueKey",
+          label: "Issue Key",
+          type: "template-input",
+          placeholder: "PROJ-123 or {{NodeName.key}}",
+          example: "PROJ-123",
+          required: true,
+        },
+      ],
+    },
+    {
+      slug: "save-jira-ticket",
+      label: "Save Ticket",
+      description:
+        "Save a Jira ticket and its project to the Tickets page, or update it there",
+      category: "Jira",
+      stepFunction: "saveJiraTicketStep",
+      stepImportPath: "save-jira-ticket",
+      outputFields: [
+        { field: "key", description: "Issue key" },
+        { field: "summary", description: "Issue summary" },
+        { field: "status", description: "Current status" },
+        { field: "projectKey", description: "Project key" },
+        { field: "projectName", description: "Project name" },
+        { field: "isNew", description: "True when it wasn't saved before" },
         { field: "url", description: "URL to view the issue" },
       ],
       configFields: [

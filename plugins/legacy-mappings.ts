@@ -4,7 +4,7 @@
  * This file maps old action type names to new namespaced action IDs.
  * Used for backward compatibility with existing workflows.
  *
- * Format: "Old Label" -> "plugin-type/action-slug"
+ * Format: "Old Label" or "old-plugin/action-slug" -> "plugin-type/action-slug"
  *
  * TODO: Remove this file once all workflows have been migrated to the new format.
  */
@@ -16,6 +16,14 @@ export const LEGACY_ACTION_MAPPINGS: Record<string, string> = {
   // AI Gateway
   "Generate Text": "ai-gateway/generate-text",
   "Generate Image": "ai-gateway/generate-image",
+
+  // Coding Agents, which were part of the AI Gateway plugin
+  "ai-gateway/explore-code": "coding-agents/explore-code",
+  "ai-gateway/save-knowledge": "coding-agents/save-knowledge",
+  "ai-gateway/review-ticket": "coding-agents/review-ticket",
+  "ai-gateway/run-coding-agent": "coding-agents/run-coding-agent",
+  "ai-gateway/build-and-test-pull-request":
+    "coding-agents/build-and-test-pull-request",
 
   // Resend
   "Send Email": "resend/send-email",

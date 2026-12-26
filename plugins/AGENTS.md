@@ -473,6 +473,22 @@ const credentials = input.integrationId
 const apiKey = credentials.API_KEY || process.env.DEFAULT_API_KEY;
 ```
 
+### Using Another Plugin's Connections
+
+Set `connectionType` when the actions work with the connections of another plugin, and leave `formFields` empty:
+
+```typescript
+type: "coding-agents",
+connectionType: "ai-gateway",
+formFields: [],
+```
+
+The editor then offers AI Gateway connections for these steps, and `fetchCredentials` returns the fields of that connection. Keep `_integrationType` in the step files set to the connection's type.
+
+### Moving or Renaming an Action
+
+Saved workflows hold the action ID. Add the old ID to `LEGACY_ACTION_MAPPINGS` in `legacy-mappings.ts` so they keep working. Code that compares action IDs itself, such as `lib/ticket-launch.ts` and SQL on saved nodes, has to accept both.
+
 ### Error Handling
 
 Always return structured errors, never throw:
@@ -496,3 +512,4 @@ Study these existing plugins for patterns:
 - `slack/` - Webhook integration
 - `linear/` - Issue tracking with select fields
 - `ai-gateway/` - AI model integration with schema builder
+- `coding-agents/` - Actions that share code and use another plugin's connections

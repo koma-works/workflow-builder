@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { KomaIcon } from "@/components/icons/koma-icon";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { StartCodingAgentButton } from "@/components/workflows/start-coding-agent";
 import { UserMenu } from "@/components/workflows/user-menu";
 
 // Sections without a page yet have no href
 const SECTIONS = [
   { value: "workflows", label: "Workflows", href: "/" },
   { value: "projects", label: "Projects", href: "/projects" },
+  { value: "tickets", label: "Tickets", href: "/tickets" },
   { value: "agents", label: "Agents", href: null },
   { value: "docs", label: "Docs", href: null },
 ] as const;
@@ -16,7 +16,11 @@ const TAB_CLASS =
   "whitespace-nowrap rounded-lg border-none bg-transparent px-2 py-1 font-medium text-muted-foreground text-sm hover:bg-primary/20 hover:text-foreground data-[state=active]:bg-transparent! data-[state=active]:text-foreground";
 
 /** Header of the pages outside the editor */
-export function AppHeader({ section }: { section: "workflows" | "projects" }) {
+export function AppHeader({
+  section,
+}: {
+  section: "workflows" | "projects" | "tickets";
+}) {
   return (
     <header className="border-b">
       <div className="mx-auto flex h-16 items-center justify-between gap-2 px-4 sm:px-6">

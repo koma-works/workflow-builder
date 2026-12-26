@@ -100,6 +100,10 @@ return { success: false, error: { message: "Error description" } };
 - Logs display only the inner `data` or `error` object, not the full wrapper
 
 
+## ui-sdk
+- **Before using ui-sdk**: Follow the `ui-sdk` skill if it is installed, and read `node_modules/@ui-sdk/react/docs/llms.txt`
+- **To build a new component**: Also search `node_modules/@ui-sdk/react/docs/core.md` by heading, and read `rendering.md` next to it
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

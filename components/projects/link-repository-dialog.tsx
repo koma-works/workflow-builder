@@ -45,7 +45,7 @@ function RepositorySearch({
   project: Project;
   connection: RepositoryConnection;
   linked: ProjectRepositoryInfo[];
-  onLinked: () => Promise<void>;
+  onLinked: (repository: ProjectRepositoryInfo) => Promise<void>;
 }) {
   const [search, setSearch] = useState("");
   const [debouncedSearch] = useDebounceValue(search.trim(), 300);
@@ -62,12 +62,12 @@ function RepositorySearch({
   const link = async (fullName: string) => {
     setLinking(fullName);
     try {
-      await api.project.linkRepository(project.key, project.connectionId, {
-        integrationId: connection.id,
-        fullName,
-      });
-      await onLinked();
-      toast.success(`Linked ${fullName}`);
+      const repository = await api.project.linkRepository(
+        project.key,
+        project.connectionId,
+        { integrationId: connection.id, fullName }
+      );
+      await onLinked(repository);
     } catch (linkError) {
       toast.error(getErrorMessage(linkError));
     } finally {
@@ -138,7 +138,7 @@ export function LinkRepositoryDialog({
   connections: RepositoryConnection[];
   linked: ProjectRepositoryInfo[];
   onClose: () => void;
-  onLinked: () => Promise<void>;
+  onLinked: (repository: ProjectRepositoryInfo) => Promise<void>;
 }) {
   const [connectionId, setConnectionId] = useState(connections[0]?.id);
   const connection = connections.find(({ id }) => id === connectionId);

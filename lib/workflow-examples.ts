@@ -1,0 +1,237 @@
+/**
+ * Example workflows. For Jira tickets: one saves the tickets that have a label
+ * each time they change, the other validates one ticket when it is started.
+ * For projects: one that reads a repository when it is linked.
+ */
+import { findActionById } from "@/plugins";
+import type { WorkflowData } from "./api-client";
+import type { WorkflowNode } from "./workflow-store";
+
+type ExampleWorkflow = Omit<WorkflowData, "id">;
+type Connection = { id: string; type: string };
+
+/** The label that tickets need to be saved. Changed in the HasLabel step. */
+export const EXAMPLE_LABEL = "ai-ready";
+
+const TICKET_ID = "{{@webhook:TicketWebhook.ticket_id}}";
+
+const VALIDATION_FOOTER =
+  "Tick an option, or reply with the question number and your answer.";
+
+function node(
+  id: string,
+  label: string,
+  position: { x: number; y: number },
+  config: Record<string, unknown>
+): WorkflowNode {
+  const type = id === "webhook" ? "trigger" : "action";
+  return {
+    id,
+    type,
+    position,
+    data: { label, type, config, status: "idle" },
+  };
+}
+
+function webhook(fields: string[], label = "TicketWebhook"): WorkflowNode {
+  return node(
+    "webhook",
+    label,
+    { x: 0, y: 0 },
+    {
+      triggerType: "Webhook",
+      webhookSchema: JSON.stringify(
+        fields.map((name) => ({ id: name, name, type: "string" }))
+      ),
+    }
+  );
+}
+
+function edge(source: string, target: string) {
+  return { id: `${source}-${target}`, source, target, type: "animated" };
+}
+
+const TRACK_TICKETS: ExampleWorkflow = {
+  name: "Track Jira tickets",
+  description: `Runs when a Jira ticket changes. Saves the ticket and its project to the Tickets page if it has the label ${EXAMPLE_LABEL}.`,
+  nodes: [
+    webhook(["ticket_id"]),
+    node(
+      "ticket",
+      "GetTicket",
+      { x: 300, y: 0 },
+      { actionType: "jira/get-jira-issue", issueKey: TICKET_ID }
+    ),
+    node(
+      "label",
+      "HasLabel",
+      { x: 600, y: 0 },
+      {
+        actionType: "Condition",
+        condition: `{{@ticket:GetTicket.labels}}.includes("${EXAMPLE_LABEL}")`,
+      }
+    ),
+    node(
+      "save",
+      "SaveTicket",
+      { x: 900, y: 0 },
+      {
+        actionType: "jira/save-jira-ticket",
+        issueKey: "{{@ticket:GetTicket.key}}",
+      }
+    ),
+  ],
+  edges: [
+    edge("webhook", "ticket"),
+    edge("ticket", "label"),
+    edge("label", "save"),
+  ],
+};
+
+const VALIDATE_TICKET: ExampleWorkflow = {
+  name: "Validate Jira ticket",
+  description:
+    "Reviews one ticket against the repository. Comments the open business questions on the ticket, or a plan when it is ready.",
+  nodes: [
+    webhook(["ticket_id", "repository_url", "base_branch"]),
+    node(
+      "ticket",
+      "GetTicket",
+      { x: 300, y: 0 },
+      { actionType: "jira/get-jira-issue", issueKey: TICKET_ID }
+    ),
+    node(
+      "review",
+      "ReviewTicket",
+      { x: 600, y: 0 },
+      {
+        actionType: "coding-agents/review-ticket",
+        ticketTitle: "{{@ticket:GetTicket.key}} {{@ticket:GetTicket.summary}}",
+        ticketDescription: "{{@ticket:GetTicket.description}}",
+        ticketComments: "{{@ticket:GetTicket.comments}}",
+        repositoryUrl: "{{@webhook:TicketWebhook.repository_url}}",
+        baseBranch: "{{@webhook:TicketWebhook.base_branch}}",
+        docsPath: "docs",
+        agentModel: "anthropic/claude-sonnet-5.6",
+        reviewTimeoutMinutes: "4",
+      }
+    ),
+    node(
+      "ready",
+      "IsReady",
+      { x: 900, y: -150 },
+      {
+        actionType: "Condition",
+        condition: "{{@review:ReviewTicket.ready}} === true",
+      }
+    ),
+    node(
+      "plan",
+      "CommentPlan",
+      { x: 1200, y: -150 },
+      {
+        actionType: "jira/add-jira-comment",
+        issueKey: "{{@ticket:GetTicket.key}}",
+        body: "## Ready to start\n{{@review:ReviewTicket.plan}}",
+      }
+    ),
+    node(
+      "not-ready",
+      "NotReady",
+      { x: 900, y: 150 },
+      {
+        actionType: "Condition",
+        condition: "{{@review:ReviewTicket.ready}} === false",
+      }
+    ),
+    node(
+      "ask",
+      "AskQuestions",
+      { x: 1200, y: 150 },
+      {
+        actionType: "jira/add-jira-comment",
+        issueKey: "{{@ticket:GetTicket.key}}",
+        body: `## Questions before work can start\n${VALIDATION_FOOTER}\n\n{{@review:ReviewTicket.questions}}`,
+      }
+    ),
+  ],
+  edges: [
+    edge("webhook", "ticket"),
+    edge("ticket", "review"),
+    edge("review", "ready"),
+    edge("ready", "plan"),
+    edge("review", "not-ready"),
+    edge("not-ready", "ask"),
+  ],
+};
+
+const INITIALIZE_PROJECT: ExampleWorkflow = {
+  name: "Initialize project",
+  description:
+    "Runs when a repository is linked to a project. Reads the code and saves what it learns for Review Ticket and the coding agents.",
+  nodes: [
+    webhook(
+      ["project_key", "repository_url", "base_branch"],
+      "LinkedRepository"
+    ),
+    node(
+      "explore",
+      "ExploreCode",
+      { x: 300, y: 0 },
+      {
+        actionType: "coding-agents/explore-code",
+        repositoryUrl: "{{@webhook:LinkedRepository.repository_url}}",
+        baseBranch: "{{@webhook:LinkedRepository.base_branch}}",
+        agentModel: "anthropic/claude-sonnet-5.6",
+      }
+    ),
+    node(
+      "save",
+      "SaveKnowledge",
+      { x: 600, y: 0 },
+      {
+        actionType: "coding-agents/save-knowledge",
+        repositoryUrl: "{{@explore:ExploreCode.repositoryUrl}}",
+        document: "{{@explore:ExploreCode.document}}",
+        baseBranch: "{{@explore:ExploreCode.baseBranch}}",
+        commit: "{{@explore:ExploreCode.commit}}",
+      }
+    ),
+  ],
+  edges: [edge("webhook", "explore"), edge("explore", "save")],
+};
+
+/**
+ * Chooses the connection of each step that needs one, when there is exactly
+ * one of that type. The user chooses the others in the editor.
+ */
+function withConnections(
+  workflow: ExampleWorkflow,
+  connections: Connection[]
+): ExampleWorkflow {
+  return {
+    ...workflow,
+    nodes: workflow.nodes.map((item) => {
+      const action = findActionById(item.data.config?.actionType as string);
+      const matches = connections.filter(
+        (connection) => connection.type === action?.connectionType
+      );
+      if (matches.length !== 1) {
+        return item;
+      }
+      const config = { ...item.data.config, integrationId: matches[0].id };
+      return { ...item, data: { ...item.data, config } };
+    }),
+  };
+}
+
+export function getTicketExamples(connections: Connection[]) {
+  return {
+    track: withConnections(TRACK_TICKETS, connections),
+    validate: withConnections(VALIDATE_TICKET, connections),
+  };
+}
+
+export function getInitializationExample(connections: Connection[]) {
+  return withConnections(INITIALIZE_PROJECT, connections);
+}

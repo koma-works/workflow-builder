@@ -222,7 +222,7 @@ export const PanelInner = () => {
     // Get the required integration type for this action
     const action = findActionById(actionType);
     const integrationType: IntegrationType | undefined =
-      (action?.integration as IntegrationType | undefined) ||
+      action?.connectionType ||
       SYSTEM_ACTION_INTEGRATIONS[actionType];
 
     if (!integrationType) {
@@ -354,7 +354,7 @@ export const PanelInner = () => {
       // Get integration type - check plugin registry first, then system actions
       const action = findActionById(actionType);
       const integrationType: IntegrationType | undefined =
-        (action?.integration as IntegrationType | undefined) ||
+        action?.connectionType ||
         SYSTEM_ACTION_INTEGRATIONS[actionType];
 
       if (!integrationType) {

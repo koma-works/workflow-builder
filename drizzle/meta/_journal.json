@@ -64,6 +64,13 @@
       "when": 1798189735933,
       "tag": "0008_project_repositories",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798252037622,
+      "tag": "0009_jira_tickets",
+      "breakpoints": true
     }
   ]
 }

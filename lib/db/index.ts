@@ -8,6 +8,7 @@ import {
   groups,
   integrationGroups,
   integrations,
+  jiraTickets,
   projectRepositories,
   sessions,
   users,
@@ -36,6 +37,7 @@ const schema = {
   workflowGroups,
   integrationGroups,
   projectRepositories,
+  jiraTickets,
 };
 
 const connectionString =
