@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { customSession, genericOAuth } from "better-auth/plugins";
+import { brand } from "@/brand/config";
 import { isAiGatewayManagedKeysEnabled } from "./ai-gateway/config";
 import { db } from "./db";
 import {
@@ -137,11 +138,7 @@ const plugins = [
 
 export const auth = betterAuth({
   baseURL: getBaseURL(),
-  trustedOrigins: [
-    "https://workflow.komaworks.dev",
-    "https://workflow.konsa.ee",
-    "http://localhost:3000",
-  ],
+  trustedOrigins: [...brand.trustedOrigins, "http://localhost:3000"],
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,

@@ -1,3 +1,4 @@
+// The variable names are used in app/globals.css. Change the fonts, keep the names.
 import {
   Barlow as createSans,
   Barlow_Semi_Condensed as createDisplay,
@@ -5,21 +6,21 @@ import {
 } from "next/font/google";
 
 export const sans = createSans({
-  variable: "--font-barlow",
+  variable: "--font-brand-sans",
   subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
 export const display = createDisplay({
-  variable: "--font-barlow-semi-condensed",
+  variable: "--font-brand-display",
   subsets: ["latin", "latin-ext"],
   weight: ["600"],
   display: "swap",
 });
 
 export const mono = createMono({
-  variable: "--font-jetbrains-mono",
+  variable: "--font-brand-mono",
   subsets: ["latin", "latin-ext"],
   weight: "variable",
   display: "swap",

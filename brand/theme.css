@@ -1,0 +1,109 @@
+/*
+ * KOMA theme, generated from the KOMA Design System (tokens.json).
+ * The design system is dark only, so .dark holds its values as they are.
+ * The light values in :root are derived from the same ink, surface and blue hues.
+ */
+
+@theme {
+  /* Sharp corners: 2px on nearly everything, 4px on dialogs, 6px at most */
+  --radius: 2px;
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+
+  --default-transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@theme inline {
+  /* Flat UI: only overlays cast a shadow */
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+}
+
+/* Light mode: derived, the design system has no light values */
+:root {
+  --radius: 2px;
+  --background: #f5f4f1;
+  --foreground: #101211;
+  --card: #fbfaf8;
+  --card-foreground: #101211;
+  --popover: #ffffff;
+  --popover-foreground: #101211;
+  --primary: #2b53c8; /* brand-deep */
+  --primary-foreground: #ffffff;
+  --secondary: #eae9e5;
+  --secondary-foreground: #101211;
+  --muted: #eae9e5;
+  --muted-foreground: #565a55;
+  --accent: #e3e8f8;
+  --accent-foreground: #101211;
+  --destructive: #b23a26;
+  --destructive-foreground: #ffffff;
+  --warning: #855a08;
+  --link: #2b53c8;
+  --border: rgb(16 18 17 / 0.12);
+  --input: rgb(16 18 17 / 0.22);
+  --ring: #2b53c8;
+  --chart-1: #2b53c8;
+  --chart-2: #6c8ff5;
+  --chart-3: #855a08;
+  --chart-4: #b23a26;
+  --chart-5: #565a55;
+  --sidebar: #eeede9;
+  --sidebar-foreground: #101211;
+  --sidebar-primary: #2b53c8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3e8f8;
+  --sidebar-accent-foreground: #101211;
+  --sidebar-border: rgb(16 18 17 / 0.12);
+  --sidebar-ring: #2b53c8;
+  --wire: #6c8ff5;
+  --selection: rgb(108 143 245 / 0.35);
+  --shadow-overlay: 0 12px 40px rgb(16 18 17 / 0.14);
+  --shadow-dialog: 0 30px 80px rgb(16 18 17 / 0.2);
+}
+
+/* Dark mode: KOMA token names in the comments */
+.dark {
+  --background: #101211; /* bg */
+  --foreground: #f5f4f1; /* ink */
+  --card: #161918; /* bg-soft */
+  --card-foreground: #f5f4f1;
+  --popover: #1c201f; /* bg-raise */
+  --popover-foreground: #f5f4f1;
+  --primary: #6c8ff5; /* brand */
+  --primary-foreground: #0b0d0c; /* on-brand */
+  --secondary: #1c201f; /* bg-raise */
+  --secondary-foreground: #f5f4f1;
+  --muted: #1c201f; /* bg-raise */
+  --muted-foreground: #a8aba5; /* ink-dim */
+  --accent: #242b34; /* brand-soft over bg-raise, so hover shows inside menus */
+  --accent-foreground: #f5f4f1;
+  --destructive: #ef8a78; /* danger */
+  --destructive-foreground: #0b0d0c;
+  --warning: #e0b45a; /* warning */
+  --link: #8aa6f8; /* brand-hover */
+  --border: rgb(245 244 241 / 0.1); /* line */
+  --input: rgb(245 244 241 / 0.18); /* line-strong */
+  --ring: #6c8ff5; /* brand */
+  --chart-1: #6c8ff5; /* brand */
+  --chart-2: #8aa6f8; /* brand-hover */
+  --chart-3: #e0b45a; /* warning */
+  --chart-4: #ef8a78; /* danger */
+  --chart-5: #a8aba5; /* ink-dim */
+  --sidebar: #0b0d0c; /* bg-deep, the canvas ground in this app */
+  --sidebar-foreground: #f5f4f1;
+  --sidebar-primary: #6c8ff5;
+  --sidebar-primary-foreground: #0b0d0c;
+  --sidebar-accent: #242b34;
+  --sidebar-accent-foreground: #f5f4f1;
+  --sidebar-border: rgb(245 244 241 / 0.06); /* line-soft */
+  --sidebar-ring: #6c8ff5;
+  --wire: #2b53c8; /* brand-deep */
+  --selection: rgb(108 143 245 / 0.35); /* brand-selection */
+  --shadow-overlay: 0 12px 40px rgb(0 0 0 / 0.5); /* shadow-toast */
+  --shadow-dialog: 0 30px 80px rgb(0 0 0 / 0.55); /* shadow-dialog */
+}

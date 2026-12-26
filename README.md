@@ -174,13 +174,15 @@ When you edit a connection's credentials, fill in every field again. Saving repl
 
 You run your own copy and pay for your own hosting, database and AI use.
 
+This is the short version. [Run your own copy](docs/guides/fork-and-deploy.md) goes through every step, including your own logo and colors.
+
 ### Deploy to Vercel
 
 1. **Fork this repository** and import the fork as a new project in Vercel.
 2. **Add a Postgres database.** Neon from the Vercel Marketplace sets `DATABASE_URL` for you. For any other provider, add `DATABASE_URL` yourself.
 3. **Add the environment variables** below for Production. Set `BETTER_AUTH_URL` to the address people will use, such as `https://workflows.example.com`.
 4. **Check system variables.** In the project's environment variable settings, make sure access to system environment variables is on. Workflow runs fail without it.
-5. **Replace the trusted origins.** `trustedOrigins` in `lib/auth.ts` lists the original author's domains. Remove them and add any extra domains of your own. The `BETTER_AUTH_URL` address is always trusted.
+5. **Replace the trusted origins.** `trustedOrigins` in `brand/config.ts` lists the original author's domains. Remove them and add any extra domains of your own. The `BETTER_AUTH_URL` address is always trusted.
 6. **Deploy to Production.** The build creates or updates the database tables. Preview deployments skip that step.
 7. **Sign up straight away.** The first account is the only one that needs no invite, so claim it before you share the address. Then create a group and invite people.
 
