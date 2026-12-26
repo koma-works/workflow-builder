@@ -635,32 +635,40 @@ It answers right away with an `executionId`. Follow each step in the workflow's 
 
 ## Example: keep track of Jira tickets
 
-Jira calls a workflow each time a ticket changes. The workflow drops tickets without a certain label and saves the others, with their project, in the app's database. The **Tickets** page lists them by project, and you validate one when you need to.
+Jira calls one address each time a ticket changes, for all groups. The app starts the tracking workflow of each group, which drops tickets without a certain label and saves the others, with their project, in the app's database. The **Tickets** page lists them by project, and you validate one when you need to.
 
 ```mermaid
 flowchart LR
-  A[Webhook<br/>ticket changed] --> B[Get ticket<br/>Jira]
+  A["/api/webhooks/jira-tickets"] --> B[Get ticket<br/>Jira]
+  A -.-> G[Workflows of<br/>other groups]
   B --> C{Has the label?}
   C -->|yes| D[Save Ticket]
   D --> E[Tickets page]
   E -.->|Validate, by hand| F[Review Ticket<br/>and comment in Jira]
 ```
 
-1. Add a **Jira** connection, and an **AI Gateway** connection for the validation. Both are described in the example above.
-2. Open **Tickets** and choose **Add example workflows**. This creates *Track Jira tickets* and *Validate Jira ticket*. A connection is filled in when you have exactly one of its type, otherwise choose it in the steps.
-3. The label is `ai-ready`. To use another one, change it in the **HasLabel** step.
-4. Create an API key, and copy the webhook URL from the trigger step of *Track Jira tickets*.
-5. In Jira, add an automation rule that starts when a ticket is created or updated and has the action **Send web request**:
-   - URL: the webhook URL. Method: POST
-   - Header: `Authorization` with the value `Bearer wfb_your_key`
-   - Body: custom data, `{ "ticket_id": "{{issue.key}}" }`
+In each group:
 
-Use an automation rule and not a webhook from Jira's system settings, because the builder needs the `Authorization` header.
+1. Add a **Jira** connection, and an **AI Gateway** connection for the validation. Both are described in the example above.
+2. Open **Tickets** and choose **Add example workflows**. This creates *Track Jira tickets* and *Validate Jira ticket*. A connection is filled in when there is exactly one of its type, otherwise choose it in the steps.
+3. The label is `ai-ready`. To use another one, change it in the **HasLabel** step.
+
+Once for each Jira site:
+
+1. Create an API key. A group key keeps working when a person leaves. The group, or the person, needs a Jira connection that can open every project you want to track.
+2. In Jira, add an automation rule that starts when a ticket is created or updated and has the action **Send web request**. **Connect Jira** on the Tickets page shows the values to copy:
+   - URL: `https://workflows.example.com/api/webhooks/jira-tickets`. Method: POST
+   - Header: `Authorization` with the value `Bearer wfb_your_key`
+   - Body: custom data, `{ "ticket_id": "{{issue.key}}", "ticket_url": "{{issue.url}}" }`
+
+Use an automation rule and not a webhook from Jira's system settings, because the app needs the `Authorization` header. The answer has the number of workflows that were `started`.
 
 Good to know:
 
-- **A saved ticket is as new as its last change with the label.** If the label is removed, the ticket stays on the page and is no longer updated.
-- **Access follows the Jira connection.** Everyone who can use the connection sees the tickets saved with it. Deleting the connection deletes them.
+- **Which workflows start:** every workflow with a webhook trigger and a Save Ticket step, if the connection in that step can open the ticket. Steps you add to it run for every group's calls too.
+- **One copy per ticket.** All groups share it, so it is as new as the last change that any of them saved. If the label is removed, the ticket stays on the page and may no longer be updated.
+- **Access follows the Jira connection.** A group sees a ticket when its own workflow saved it and its connection can still open it. Each call checks this again, so a ticket that moves to a closed project disappears for that group.
+- **A workflow's own address still works,** but it starts only that workflow and doesn't check the access of other groups. They don't see the ticket's new version until the shared address is called.
 - **Labels with some words never match.** Conditions refuse text that contains `import`, `process`, `document`, `global` or `window`, so a label such as `important` drops every ticket.
 
 ## Example: read a repository when it is linked

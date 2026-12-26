@@ -71,6 +71,13 @@
       "when": 1798252037622,
       "tag": "0009_jira_tickets",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798257632800,
+      "tag": "0010_shared_jira_tickets",
+      "breakpoints": true
     }
   ]
 }

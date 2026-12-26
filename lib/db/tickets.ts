@@ -1,22 +1,44 @@
 import "server-only";
 
-import { and, desc, eq, lte, type SQL, sql } from "drizzle-orm";
 import {
-  accessibleWorkflowCondition,
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  notExists,
+  type SQL,
+  sql,
+} from "drizzle-orm";
+import {
   activeGroupIntegrationCondition,
+  workflowListCondition,
 } from "./groups";
 import { db } from "./index";
 import {
   integrations,
   type JiraTicket,
+  jiraTicketConnections,
   jiraTickets,
   type NewJiraTicket,
+  type Workflow,
   workflows,
 } from "./schema";
 
+export const SAVE_TICKET_ACTION = "jira/save-jira-ticket";
+
 const SAVE_TICKET_STEP = JSON.stringify([
-  { data: { config: { actionType: "jira/save-jira-ticket" } } },
+  { data: { config: { actionType: SAVE_TICKET_ACTION } } },
 ]);
+
+type TicketScope = { userId: string; activeGroupId: string | null };
+
+/** A Jira ticket, identified by its site and Jira's own ID */
+type TicketRef = { site: string; issueId: string };
+
+/** A saved ticket, with a connection that the user can open it with */
+export type VisibleTicket = JiraTicket & { integrationId: string };
 
 /** SQL condition: the workflow has a Save Ticket step */
 export function savesTicketsCondition(): SQL {
@@ -24,46 +46,179 @@ export function savesTicketsCondition(): SQL {
 }
 
 /**
- * Adds the ticket, or updates it when it was saved before. Changes can arrive
- * out of order, so an older version never replaces a newer one.
+ * Adds the ticket, or updates the copy that all groups share, and shows it to
+ * everyone who can use the connection. Changes can arrive out of order, so an
+ * older version never replaces a newer one.
  */
 export async function saveJiraTicket(
+  integrationId: string,
   ticket: NewJiraTicket
 ): Promise<{ isNew: boolean }> {
-  const { integrationId: _, issueId: __, ...changes } = ticket;
-  const [row] = await db
-    .insert(jiraTickets)
-    .values(ticket)
-    .onConflictDoUpdate({
-      target: [jiraTickets.integrationId, jiraTickets.issueId],
-      set: { ...changes, updatedAt: new Date() },
-      setWhere: lte(jiraTickets.jiraUpdatedAt, ticket.jiraUpdatedAt),
-    })
-    // xmax is 0 only for a row that was just added
-    .returning({ isNew: sql<boolean>`xmax = 0` });
-  return { isNew: row?.isNew ?? false };
+  const { jiraSite, issueId, ...changes } = ticket;
+  return await db.transaction(async (tx) => {
+    await tx
+      .insert(jiraTickets)
+      .values(ticket)
+      .onConflictDoUpdate({
+        target: [jiraTickets.jiraSite, jiraTickets.issueId],
+        set: { ...changes, updatedAt: new Date() },
+        setWhere: lt(jiraTickets.jiraUpdatedAt, ticket.jiraUpdatedAt),
+      });
+    const [{ ticketId }] = await tx
+      .select({ ticketId: jiraTickets.id })
+      .from(jiraTickets)
+      .where(ticketCondition({ site: jiraSite, issueId }));
+    const [row] = await tx
+      .insert(jiraTicketConnections)
+      .values({ ticketId, integrationId, checkedAt: new Date() })
+      .onConflictDoUpdate({
+        target: [
+          jiraTicketConnections.ticketId,
+          jiraTicketConnections.integrationId,
+        ],
+        set: { checkedAt: new Date() },
+      })
+      // xmax is 0 only for a row that was just added
+      .returning({ isNew: sql<boolean>`xmax = 0` });
+    return row;
+  });
 }
 
-/** Saved tickets of the connections usable in the group, last changed first */
-export async function listJiraTickets(
-  { userId, activeGroupId }: { userId: string; activeGroupId: string | null },
-  limit: number
-): Promise<JiraTicket[]> {
-  const rows = await db
-    .select({ ticket: jiraTickets })
+function ticketCondition({ site, issueId }: TicketRef): SQL | undefined {
+  return and(eq(jiraTickets.jiraSite, site), eq(jiraTickets.issueId, issueId));
+}
+
+function ticketIdQuery(ticket: TicketRef) {
+  return db
+    .select({ id: jiraTickets.id })
     .from(jiraTickets)
-    .innerJoin(integrations, eq(integrations.id, jiraTickets.integrationId))
-    .where(activeGroupIntegrationCondition(userId, activeGroupId))
+    .where(ticketCondition(ticket));
+}
+
+/** The connections that show the ticket */
+export async function listTicketConnections(
+  ticket: TicketRef
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: jiraTicketConnections.integrationId })
+    .from(jiraTicketConnections)
+    .where(inArray(jiraTicketConnections.ticketId, ticketIdQuery(ticket)));
+  return rows.map(({ id }) => id);
+}
+
+/** Records that Jira still lets these connections open the ticket */
+export async function confirmJiraTicket(
+  ticket: TicketRef,
+  integrationIds: string[]
+): Promise<void> {
+  await db
+    .update(jiraTicketConnections)
+    .set({ checkedAt: new Date() })
+    .where(
+      and(
+        inArray(jiraTicketConnections.ticketId, ticketIdQuery(ticket)),
+        inArray(jiraTicketConnections.integrationId, integrationIds)
+      )
+    );
+}
+
+/** Hides the ticket from connections that can't open it any more */
+export async function hideJiraTicket(
+  ticket: TicketRef,
+  integrationIds: string[]
+): Promise<void> {
+  if (integrationIds.length === 0) {
+    return;
+  }
+  await db
+    .delete(jiraTicketConnections)
+    .where(
+      and(
+        inArray(jiraTicketConnections.ticketId, ticketIdQuery(ticket)),
+        inArray(jiraTicketConnections.integrationId, integrationIds)
+      )
+    );
+  await deleteUnusedJiraTickets();
+}
+
+/** Deletes the tickets that no connection shows */
+export async function deleteUnusedJiraTickets(): Promise<void> {
+  await db
+    .delete(jiraTickets)
+    .where(
+      notExists(
+        db
+          .select({ id: jiraTicketConnections.ticketId })
+          .from(jiraTicketConnections)
+          .where(eq(jiraTicketConnections.ticketId, jiraTickets.id))
+      )
+    );
+}
+
+/**
+ * Saved tickets of the connections usable in the group, last changed first.
+ *
+ * Another group can save a newer version than the one this group's connection
+ * opened. The ticket is then hidden until that connection opens it again,
+ * because it may have moved to a project the group can't see. The few minutes
+ * are for groups whose workflows handle the same change one after the other.
+ */
+export async function listJiraTickets(
+  { userId, activeGroupId }: TicketScope,
+  limit: number
+): Promise<VisibleTicket[]> {
+  const visible = db
+    .select({
+      ticketId: jiraTicketConnections.ticketId,
+      integrationId:
+        sql<string>`min(${jiraTicketConnections.integrationId})`.as(
+          "visible_integration_id"
+        ),
+    })
+    .from(jiraTicketConnections)
+    .innerJoin(
+      integrations,
+      eq(integrations.id, jiraTicketConnections.integrationId)
+    )
+    .innerJoin(jiraTickets, eq(jiraTickets.id, jiraTicketConnections.ticketId))
+    .where(
+      and(
+        activeGroupIntegrationCondition(userId, activeGroupId),
+        gte(
+          jiraTicketConnections.checkedAt,
+          sql`${jiraTickets.updatedAt} - interval '5 minutes'`
+        )
+      )
+    )
+    .groupBy(jiraTicketConnections.ticketId)
+    .as("visible");
+  const rows = await db
+    .select({ ticket: jiraTickets, integrationId: visible.integrationId })
+    .from(jiraTickets)
+    .innerJoin(visible, eq(visible.ticketId, jiraTickets.id))
     .orderBy(desc(jiraTickets.jiraUpdatedAt))
     .limit(limit);
-  return rows.map(({ ticket }) => ticket);
+  return rows.map(({ ticket, integrationId }) => ({
+    ...ticket,
+    integrationId,
+  }));
 }
 
-/** Workflows the user can open that save tickets */
-export async function listTicketWorkflows(userId: string) {
+/** Workflows of the group the user is working in that save tickets */
+export async function listTicketWorkflows({
+  userId,
+  activeGroupId,
+}: TicketScope) {
   return await db
     .select({ id: workflows.id, name: workflows.name })
     .from(workflows)
-    .where(and(accessibleWorkflowCondition(userId), savesTicketsCondition()))
+    .where(
+      and(workflowListCondition(userId, activeGroupId), savesTicketsCondition())
+    )
     .orderBy(workflows.createdAt);
+}
+
+/** Workflows that save tickets, of every user and group */
+export async function listSaveTicketWorkflows(): Promise<Workflow[]> {
+  return await db.select().from(workflows).where(savesTicketsCondition());
 }

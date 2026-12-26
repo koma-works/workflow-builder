@@ -8,7 +8,7 @@ import type { WorkflowData } from "./api-client";
 import type { WorkflowNode } from "./workflow-store";
 
 type ExampleWorkflow = Omit<WorkflowData, "id">;
-type Connection = { id: string; type: string };
+type Connection = { id: string; type: string; groupId?: string | null };
 
 /** The label that tickets need to be saved. Changed in the HasLabel step. */
 export const EXAMPLE_LABEL = "ai-ready";
@@ -53,9 +53,9 @@ function edge(source: string, target: string) {
 
 const TRACK_TICKETS: ExampleWorkflow = {
   name: "Track Jira tickets",
-  description: `Runs when a Jira ticket changes. Saves the ticket and its project to the Tickets page if it has the label ${EXAMPLE_LABEL}.`,
+  description: `Runs when Jira calls /api/webhooks/jira-tickets. Saves the ticket and its project to the Tickets page if it has the label ${EXAMPLE_LABEL}.`,
   nodes: [
-    webhook(["ticket_id"]),
+    webhook(["ticket_id", "ticket_url"]),
     node(
       "ticket",
       "GetTicket",
@@ -225,7 +225,30 @@ function withConnections(
   };
 }
 
-export function getTicketExamples(connections: Connection[]) {
+/**
+ * In a group, its own connections come before the user's personal ones, and
+ * those of other groups are left out.
+ */
+function forGroup(
+  connections: Connection[],
+  activeGroupId: string | null | undefined
+): Connection[] {
+  if (!activeGroupId) {
+    return connections;
+  }
+  const own = connections.filter(({ groupId }) => groupId === activeGroupId);
+  const ownTypes = new Set(own.map(({ type }) => type));
+  const personal = connections.filter(
+    ({ groupId, type }) => !(groupId || ownTypes.has(type))
+  );
+  return [...own, ...personal];
+}
+
+export function getTicketExamples(
+  allConnections: Connection[],
+  activeGroupId: string | null | undefined
+) {
+  const connections = forGroup(allConnections, activeGroupId);
   return {
     track: withConnections(TRACK_TICKETS, connections),
     validate: withConnections(VALIDATE_TICKET, connections),

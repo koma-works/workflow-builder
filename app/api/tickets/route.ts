@@ -1,7 +1,10 @@
 import { requireProjectScope, respond } from "@/lib/api/project-route-helpers";
 import { listTicketRuns } from "@/lib/db/projects";
-import type { JiraTicket } from "@/lib/db/schema";
-import { listJiraTickets, listTicketWorkflows } from "@/lib/db/tickets";
+import {
+  listJiraTickets,
+  listTicketWorkflows,
+  type VisibleTicket,
+} from "@/lib/db/tickets";
 import type {
   SavedTicket,
   SavedTickets,
@@ -13,7 +16,7 @@ const MAX_TICKETS = 500;
 /** The newest run of each ticket, by site and ticket key */
 async function loadRuns(
   userId: string,
-  tickets: JiraTicket[]
+  tickets: VisibleTicket[]
 ): Promise<Map<string, TicketRun>> {
   const sites = [...new Set(tickets.map(({ jiraSite }) => jiraSite))];
   const runs = await Promise.all(
@@ -28,7 +31,7 @@ async function loadRuns(
   return new Map(runs.flat());
 }
 
-function toSavedTicket(row: JiraTicket, run: TicketRun | null): SavedTicket {
+function toSavedTicket(row: VisibleTicket, run: TicketRun | null): SavedTicket {
   return {
     id: row.id,
     key: row.ticketKey,
@@ -64,22 +67,14 @@ export function GET(request: Request) {
     const scope = await requireProjectScope(request);
     const [rows, workflows] = await Promise.all([
       listJiraTickets(scope, MAX_TICKETS + 1),
-      listTicketWorkflows(scope.userId),
+      listTicketWorkflows(scope),
     ]);
 
-    // Two connections to one site can both have saved a ticket. The first is
-    // the most recent.
-    const tickets = new Map<string, JiraTicket>();
-    for (const row of rows.slice(0, MAX_TICKETS)) {
-      const id = `${row.jiraSite}/${row.issueId}`;
-      if (!tickets.has(id)) {
-        tickets.set(id, row);
-      }
-    }
-    const runs = await loadRuns(scope.userId, [...tickets.values()]);
+    const tickets = rows.slice(0, MAX_TICKETS);
+    const runs = await loadRuns(scope.userId, tickets);
 
     return {
-      tickets: [...tickets.values()].map((row) =>
+      tickets: tickets.map((row) =>
         toSavedTicket(row, runs.get(`${row.jiraSite}/${row.ticketKey}`) ?? null)
       ),
       hasMore: rows.length > MAX_TICKETS,

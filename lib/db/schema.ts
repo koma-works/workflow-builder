@@ -317,20 +317,17 @@ export const projectRepositories = pgTable(
   ]
 );
 
-// Jira tickets saved by the Save Ticket action, with their project
+// Jira tickets saved by the Save Ticket action, with their project. Every group
+// shares the one copy of a ticket. jiraTicketConnections says who sees it.
 export const jiraTickets = pgTable(
   "jira_tickets",
   {
     id: text("id")
       .primaryKey()
       .$defaultFn(() => generateId()),
-    // Connection the ticket was read with. Whoever can use it sees the ticket.
-    integrationId: text("integration_id")
-      .notNull()
-      .references(() => integrations.id, { onDelete: "cascade" }),
     // Host of the Jira site, for example "my-team.atlassian.net"
     jiraSite: text("jira_site").notNull(),
-    // Jira's own ID. The key changes when a ticket moves to another project.
+    // Jira's own ID, unique in its site. The key changes when a ticket moves to another project.
     issueId: text("issue_id").notNull(),
     ticketKey: text("ticket_key").notNull(),
     projectKey: text("project_key").notNull(),
@@ -346,13 +343,34 @@ export const jiraTickets = pgTable(
     url: text("url").notNull(),
     jiraUpdatedAt: timestamp("jira_updated_at").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
+    // When a newer version of the ticket was saved
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("jira_tickets_issue_idx").on(
-      table.integrationId,
+    uniqueIndex("jira_tickets_site_issue_idx").on(
+      table.jiraSite,
       table.issueId
     ),
+  ]
+);
+
+// The Jira connections that saved a ticket. Whoever can use one of them sees
+// the ticket, as long as the connection can still open it in Jira.
+export const jiraTicketConnections = pgTable(
+  "jira_ticket_connections",
+  {
+    ticketId: text("ticket_id")
+      .notNull()
+      .references(() => jiraTickets.id, { onDelete: "cascade" }),
+    integrationId: text("integration_id")
+      .notNull()
+      .references(() => integrations.id, { onDelete: "cascade" }),
+    // When Jira last let the connection open the ticket
+    checkedAt: timestamp("checked_at").notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.ticketId, table.integrationId] }),
+    index("jira_ticket_connections_integration_id_idx").on(table.integrationId),
   ]
 );
 

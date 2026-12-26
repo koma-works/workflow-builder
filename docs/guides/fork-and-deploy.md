@@ -247,5 +247,5 @@ Rules that prevent trouble:
 | Sign-in fails with an origin error | `BETTER_AUTH_URL` is not the address in the browser |
 | Workflow runs fail right away | System environment variables are off |
 | Saving a connection fails | `INTEGRATION_ENCRYPTION_KEY` is missing or not 64 characters |
-| Jira can't reach the webhook | Deployment Protection is set to All Deployments |
+| Jira can't reach the webhook | Deployment Protection is set to All Deployments, or the rule doesn't call `https://YOUR-ADDRESS/api/webhooks/jira-tickets` |
 | An agent step names missing fields | The AI Gateway connection lacks the Vercel or Git fields |

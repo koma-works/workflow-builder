@@ -89,6 +89,34 @@ export async function getJiraSiteHost(connectionId: string): Promise<string> {
   return (await getSite(connectionId)).host;
 }
 
+/**
+ * The ticket's ID when the connection can open it, and null when Jira says it
+ * can't. Jira answers the same for a ticket that doesn't exist.
+ */
+export async function findTicketId(
+  connectionId: string,
+  ticketKey: string
+): Promise<string | null> {
+  const site = await getSite(connectionId);
+  const response = await fetch(
+    `${site.baseUrl}/rest/api/3/issue/${encodeURIComponent(ticketKey)}?fields=project`,
+    {
+      headers: {
+        Accept: "application/json",
+        Authorization: site.authorization,
+      },
+      cache: "no-store",
+    }
+  );
+  if (response.status === 403 || response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new ProjectError(`Jira answered HTTP ${response.status}`);
+  }
+  return ((await response.json()) as { id: string }).id;
+}
+
 export async function listJiraProjects(
   connectionId: string
 ): Promise<Project[]> {
@@ -148,7 +176,9 @@ function buildTicketQuery(
     `project = "${projectKey}"`,
     ...(includeDone ? [] : ["statusCategory != Done"]),
     ...(words ? [`text ~ "${words}"`] : []),
-    ...(statuses && statuses.length > 0 ? [`status IN (${statuses.map((status) => `"${status}"`).join(",")})`] : []),
+    ...(statuses && statuses.length > 0
+      ? [`status IN (${statuses.map((status) => `"${status}"`).join(",")})`]
+      : []),
     ...(assignee ? [`assignee = "${assignee}"`] : []),
   ]
     .join(" AND ")
@@ -158,7 +188,17 @@ function buildTicketQuery(
 export async function searchTickets(
   connectionId: string,
   projectKey: string,
-  { search, includeDone, statuses, assignee }: { search: string; includeDone: boolean; statuses: string[] | null; assignee: string | null }
+  {
+    search,
+    includeDone,
+    statuses,
+    assignee,
+  }: {
+    search: string;
+    includeDone: boolean;
+    statuses: string[] | null;
+    assignee: string | null;
+  }
 ): Promise<ProjectTickets> {
   const result = await searchJiraIssuesStep({
     integrationId: connectionId,

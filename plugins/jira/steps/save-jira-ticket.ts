@@ -26,8 +26,8 @@ export type SaveJiraTicketInput = StepInput & {
 };
 
 /**
- * Reads the ticket from Jira and saves it in the app's own database. There is
- * no stepHandler, because an exported project doesn't have that database.
+ * Reads the ticket from Jira and saves it in the app's own database, for
+ * everyone who can use the connection. There is no stepHandler, because an exported project doesn't have that database.
  */
 async function saveTicket({
   issueKey,
@@ -48,8 +48,7 @@ async function saveTicket({
   const projectKey = issue.projectKey ?? issue.key.split("-")[0];
   const projectName = issue.projectName ?? projectKey;
   try {
-    const { isNew } = await saveJiraTicket({
-      integrationId,
+    const { isNew } = await saveJiraTicket(integrationId, {
       jiraSite: new URL(issue.url).host.toLowerCase(),
       issueId: issue.id,
       ticketKey: issue.key,

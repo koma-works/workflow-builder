@@ -355,6 +355,18 @@ export function activeGroupIntegrationCondition(
   );
 }
 
+/** SQL condition: the connection belongs to the group or is shared with it. */
+export function groupIntegrationCondition(groupId: string): SQL {
+  const sharedIds = db
+    .select({ id: integrationGroups.integrationId })
+    .from(integrationGroups)
+    .where(eq(integrationGroups.groupId, groupId));
+  return or(
+    eq(integrations.groupId, groupId),
+    inArray(integrations.id, sharedIds)
+  ) as SQL;
+}
+
 /**
  * Subquery: ids of the groups where the user is an owner or admin.
  */

@@ -27,6 +27,7 @@ import type {
 import { getErrorMessage } from "@/lib/utils";
 import { getRelativeTime } from "@/lib/utils/time";
 import { EXAMPLE_LABEL, getTicketExamples } from "@/lib/workflow-examples";
+import { JiraSetupDialog } from "./jira-setup-dialog";
 
 function matches(ticket: SavedTicket, search: string): boolean {
   const { key, summary, project, labels, status } = ticket;
@@ -170,15 +171,21 @@ function ProjectTickets({
 function NoTickets({ workflows }: Pick<SavedTickets, "workflows">) {
   const router = useRouter();
   const [isAdding, setIsAdding] = useState(false);
+  const { data: session } = useSession();
   const canAdd = useCanAddWorkflows();
 
   const addExamples = async () => {
     setIsAdding(true);
     try {
-      const examples = getTicketExamples(await api.integration.getAll());
+      const examples = getTicketExamples(
+        await api.integration.getAll(),
+        session?.activeGroupId
+      );
       await api.workflow.create(examples.validate);
       const { id } = await api.workflow.create(examples.track);
-      toast.success("Added Track Jira tickets and Validate Jira ticket");
+      toast.success("Added Track Jira tickets and Validate Jira ticket", {
+        description: "Set up the call from Jira on the Tickets page.",
+      });
       router.push(`/workflows/${id}`);
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -193,11 +200,14 @@ function NoTickets({ workflows }: Pick<SavedTickets, "workflows">) {
           A ticket shows up here after Jira calls the webhook and the ticket
           passes the workflow's filter.
         </p>
-        <Button asChild variant="outline">
-          <Link href={`/workflows/${workflows[0].id}`}>
-            Open {workflows[0].name}
-          </Link>
-        </Button>
+        <div className="flex justify-center gap-2">
+          <JiraSetupDialog />
+          <Button asChild variant="outline">
+            <Link href={`/workflows/${workflows[0].id}`}>
+              Open {workflows[0].name}
+            </Link>
+          </Button>
+        </div>
       </EmptyState>
     );
   }
@@ -292,14 +302,17 @@ export function TicketsPage() {
             Jira tickets saved by your workflows, by project
           </p>
         </div>
-        <Input
-          aria-label="Search tickets"
-          className="w-full sm:w-64"
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search tickets, projects or labels"
-          type="search"
-          value={search}
-        />
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {data && data.tickets.length > 0 && <JiraSetupDialog />}
+          <Input
+            aria-label="Search tickets"
+            className="w-full sm:w-64"
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search tickets, projects or labels"
+            type="search"
+            value={search}
+          />
+        </div>
       </div>
       {data && error && (
         <PartialFailure>

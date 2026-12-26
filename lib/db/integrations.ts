@@ -5,10 +5,12 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { IntegrationConfig, IntegrationType } from "../types/integration";
 import {
   accessibleIntegrationCondition,
+  groupIntegrationCondition,
   manageableIntegrationCondition,
 } from "./groups";
 import { db } from "./index";
 import { integrations, type NewIntegration } from "./schema";
+import { deleteUnusedJiraTickets } from "./tickets";
 
 // Encryption configuration
 const ALGORITHM = "aes-256-gcm";
@@ -282,6 +284,25 @@ export async function updateIntegration(
   };
 }
 
+/** The connections that an API key's owner, or its group, can use */
+export async function listApiKeyConnections(
+  { userId, groupId }: { userId: string; groupId: string | null },
+  type: IntegrationType
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: integrations.id })
+    .from(integrations)
+    .where(
+      and(
+        eq(integrations.type, type),
+        groupId
+          ? groupIntegrationCondition(groupId)
+          : accessibleIntegrationCondition(userId)
+      )
+    );
+  return rows.map(({ id }) => id);
+}
+
 /**
  * Delete an integration
  */
@@ -299,6 +320,7 @@ export async function deleteIntegration(
     )
     .returning();
 
+  await deleteUnusedJiraTickets();
   return result.length > 0;
 }
 
