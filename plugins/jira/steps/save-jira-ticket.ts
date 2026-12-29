@@ -39,7 +39,7 @@ async function saveTicket({
       error: { message: "Choose a Jira connection for this step" },
     };
   }
-  const result = await getJiraIssueStep({ issueKey, integrationId });
+  const result = await getJiraIssueStep({ issueKey, integrationId, requiredLabels: [] });
   if (!result.success) {
     return result;
   }
