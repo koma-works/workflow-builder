@@ -8,7 +8,21 @@
       "!components/ai-elements",
       "!lib/utils.ts",
       "!hooks/use-mobile.ts",
-      "!plugins"
+      "!plugins",
+      "!desktop/dist",
+      "!desktop/src-tauri"
     ]
-  }
+  },
+  "overrides": [
+    {
+      // The test context of Node's own test runner isn't a "done" callback
+      "includes": ["desktop/test/**"],
+      "linter": {
+        "rules": {
+          "style": { "noDoneCallback": "off" },
+          "performance": { "useTopLevelRegex": "off" }
+        }
+      }
+    }
+  ]
 }

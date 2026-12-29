@@ -1,0 +1,7 @@
+# Its own workspace, so that installing the web app doesn't download the
+# desktop tools, for example on Vercel.
+packages:
+  - '.'
+allowBuilds:
+  bun: true
+  esbuild: true
