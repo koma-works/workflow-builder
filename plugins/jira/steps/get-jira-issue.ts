@@ -163,12 +163,18 @@ async function stepHandler(
       }
     );
 
-    const labels = input.requiredLabels?.split(",").map((label) => label.trim());
-    const hasLabels = labels?.length && labels?.length > 0 ? labels?.every((label) => (issue.fields.labels ?? []).includes(label)) : true;
-
     const issue = (await response.json()) as JiraIssue;
     const comments = await commentsResponse.json()
     const { fields } = issue;
+
+    // Without required labels, every ticket passes
+    const requiredLabels = (input.requiredLabels ?? "")
+      .split(",")
+      .map((label) => label.trim())
+      .filter(Boolean);
+    const hasLabels = requiredLabels.every((label) =>
+      (fields.labels ?? []).includes(label)
+    );
 
     return {
       success: true,
