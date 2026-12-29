@@ -35,7 +35,7 @@ type GetJiraIssueResult =
 
 export type GetJiraIssueCoreInput = {
   issueKey: string;
-  requiredLabels?: string[];
+  requiredLabels?: string | null;
 };
 
 export type GetJiraIssueInput = StepInput &
@@ -163,6 +163,9 @@ async function stepHandler(
       }
     );
 
+    const labels = input.requiredLabels?.split(",").map((label) => label.trim());
+    const hasLabels = labels?.length && labels?.length > 0 ? labels?.every((label) => (issue.fields.labels ?? []).includes(label)) : true;
+
     const issue = (await response.json()) as JiraIssue;
     const comments = await commentsResponse.json()
     const { fields } = issue;
@@ -189,7 +192,7 @@ async function stepHandler(
         updated: fields.updated,
         comments: comments,
         url: `${baseUrl}/browse/${issue.key}`,
-        hasLabels:  input.requiredLabels?.length && input.requiredLabels?.length > 0 ? input.requiredLabels?.every((label) => (fields.labels ?? []).includes(label)) : true,
+        hasLabels: hasLabels,
       },
     };
   } catch (error) {
