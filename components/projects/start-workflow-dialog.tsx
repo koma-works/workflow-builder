@@ -68,8 +68,8 @@ async function loadWebhookWorkflows(
   hasTicket: boolean,
   isValidation: boolean
 ): Promise<SavedWorkflow[]> {
-  const workflows = (await api.workflow.getAll()).filter(({ nodes }) =>
-    hasWebhookTrigger(nodes)
+  const workflows = (await api.workflow.getAll()).filter(
+    ({ nodes, canEdit }) => canEdit !== false && hasWebhookTrigger(nodes)
   );
   if (isValidation) {
     return workflows

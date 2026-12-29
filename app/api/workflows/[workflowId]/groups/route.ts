@@ -1,14 +1,14 @@
-import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { parseGroupIds } from "@/lib/api/share-route-helpers";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
 import {
   getAccessibleWorkflow,
+  getWorkflowAccess,
   getWorkflowGroupIds,
   setWorkflowGroups,
+  userManagesAllGroups,
 } from "@/lib/db/groups";
-import { workflows } from "@/lib/db/schema";
+import { READ_ONLY_MESSAGE } from "@/lib/groups-shared";
 
 type Context = { params: Promise<{ workflowId: string }> };
 
@@ -34,7 +34,7 @@ export async function GET(request: Request, context: Context) {
 /**
  * PUT /api/workflows/[workflowId]/groups
  * Replace the groups the workflow is shared with: { groupIds: string[] }.
- * Owner only.
+ * Only its creator, and only with groups they own or administer.
  */
 export async function PUT(request: Request, context: Context) {
   try {
@@ -44,23 +44,28 @@ export async function PUT(request: Request, context: Context) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const owned = await db.query.workflows.findFirst({
-      where: and(
-        eq(workflows.id, workflowId),
-        eq(workflows.userId, session.user.id)
-      ),
-      columns: { id: true },
-    });
-    if (!owned) {
+    const access = await getWorkflowAccess(workflowId, session.user.id);
+    if (!access?.isOwner) {
       return NextResponse.json(
         { error: "Workflow not found" },
         { status: 404 }
       );
     }
 
+    // Otherwise a member could take the workflow out of the group to change it
+    if (!access.canEdit) {
+      return NextResponse.json({ error: READ_ONLY_MESSAGE }, { status: 403 });
+    }
+
     const parsed = await parseGroupIds(request, session.user.id);
     if ("response" in parsed) {
       return parsed.response;
+    }
+    if (!(await userManagesAllGroups(session.user.id, parsed.groupIds))) {
+      return NextResponse.json(
+        { error: "You can only share with groups you own or administer" },
+        { status: 403 }
+      );
     }
 
     await setWorkflowGroups(workflowId, session.user.id, parsed.groupIds);

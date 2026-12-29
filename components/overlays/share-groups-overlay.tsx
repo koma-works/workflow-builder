@@ -44,7 +44,12 @@ export function ShareGroupsOverlay({
             ? api.group.getWorkflowGroups(resourceId)
             : api.group.getIntegrationGroups(resourceId),
         ]);
-        setGroups(allGroups);
+        // Members can't change which workflows a group has
+        setGroups(
+          kind === "workflow"
+            ? allGroups.filter(({ role }) => role !== "member")
+            : allGroups
+        );
         setSelected(new Set(current.groupIds));
       } catch (error) {
         console.error("Failed to load sharing:", error);
@@ -92,7 +97,7 @@ export function ShareGroupsOverlay({
   const noun = kind === "workflow" ? "workflow" : "connection";
   const explanation =
     kind === "workflow"
-      ? "Members of the selected groups can open, edit and run this workflow."
+      ? "Members of the selected groups can open this workflow and see its runs. Their owners and admins can also edit and run it."
       : "Members of the selected groups can use this connection in their workflows. They can't see or change its credentials.";
 
   return (
@@ -120,7 +125,11 @@ export function ShareGroupsOverlay({
       {!loading && groups.length === 0 && (
         <div className="py-8 text-center text-muted-foreground text-sm">
           <Users className="mx-auto mb-2 size-8 opacity-50" />
-          <p>You're not in any groups yet. Create one under Groups.</p>
+          <p>
+            {kind === "workflow"
+              ? "You don't own or administer a group yet. Create one under Groups."
+              : "You're not in any groups yet. Create one under Groups."}
+          </p>
         </div>
       )}
 

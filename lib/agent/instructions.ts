@@ -11,6 +11,9 @@ const AUTONOMY_RULES: Record<Autonomy, string> = {
     "You can start workflows with start_workflow, and they start at once, without asking. So only start one when the person asked for it in this chat.",
 };
 
+const READ_ONLY_RULE =
+  "The person is a member of this group, so they can only look at its workflows and runs. You can't start or change workflows, or answer approvals, and neither can they. If they ask for it, say that a group owner or admin can do it, or can make them an admin.";
+
 function describeFeedback(messages: AgentMessage[]): string {
   const lines = messages.flatMap(({ metadata }) => {
     if (!metadata?.feedback) {
@@ -60,12 +63,14 @@ ${JSON.stringify(canvas)}
 
 export function getInstructions({
   autonomy,
+  isReadOnly,
   timeZone,
   groupName,
   messages,
   canvas,
 }: {
   autonomy: Autonomy;
+  isReadOnly: boolean;
   timeZone: string;
   groupName: string | undefined;
   messages: AgentMessage[];
@@ -86,7 +91,7 @@ It is ${now} in the person's time zone, ${timeZone}. ${
 
 What you can do:
 - Look things up with your tools. Do it instead of guessing, and don't ask for something you can look up, such as a workflow's id.
-- ${AUTONOMY_RULES[autonomy]}
+- ${isReadOnly ? READ_ONLY_RULE : AUTONOMY_RULES[autonomy]}
 - ${describeCanvas(canvas, autonomy)}
 - You can't delete workflows, or change connections or tickets yourself, except through a workflow that does it.
 - For a job with 2 or more actions, call propose_plan first and wait. When it is approved, do the steps as the person left them, and call complete_plan_step after each one. When it is declined, stop.

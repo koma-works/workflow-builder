@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import type { SVGProps } from "react";
 
 /** The square mark, with two short lines of text */
-export function BrandMark(props: SVGProps<SVGSVGElement> & {text?: string[]}) {
+export function BrandMark(props: SVGProps<SVGSVGElement> & { text?: (string | null)[] }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -14,7 +14,7 @@ export function BrandMark(props: SVGProps<SVGSVGElement> & {text?: string[]}) {
     >
       <title>KOMA</title>
       <rect  width={props.width || 512} height={props.height || 512} fill={"var(--background)"}  strokeWidth="17" strokeLinejoin="miter" strokeMiterlimit="10"/>
-      <text
+      {props.text?.[0] !== null && <text
         x={256}
         y={228}
         textAnchor="middle"
@@ -25,8 +25,8 @@ export function BrandMark(props: SVGProps<SVGSVGElement> & {text?: string[]}) {
         fill="currentColor"
       >
         {props.text?.[0] || "AI"}<tspan fill="#6C8FF5">,</tspan>
-      </text>
-      <text
+      </text>}
+      {props.text?.[1] && <text
         x={256}
         y={390}
         textAnchor="middle"
@@ -37,17 +37,19 @@ export function BrandMark(props: SVGProps<SVGSVGElement> & {text?: string[]}) {
         fill="currentColor"
       >
         {props.text?.[1] || "SDK"}
-      </text>
+      </text>}
     </svg>
   );
 }
 
 /** The logo in the header of every page outside the editor */
-export function BrandLogo() {
+export function BrandLogo({ text = ["Agent", "Flows"] }: {
+  text?: (string | null)[]
+}) {
   return (
     <BrandMark
       className="h-16 w-24 rounded text-left"
-      text={["Agent", "Flows"]}
+      text={text}
     />
   );
 }

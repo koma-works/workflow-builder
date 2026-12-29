@@ -47,8 +47,10 @@ export type SavedWorkflow = WorkflowData & {
   updatedAt: string;
   // True when the current user created the workflow
   isOwner?: boolean;
-  // True for the owner and members of groups the workflow is shared with
+  // True when the current user may change and run it, not only look at it
   canEdit?: boolean;
+  // True when they may see its runs. Not so for a public workflow of others
+  canViewRuns?: boolean;
   sharedGroupIds?: string[];
 };
 

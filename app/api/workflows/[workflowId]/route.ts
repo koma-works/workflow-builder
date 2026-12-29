@@ -9,6 +9,7 @@ import {
 } from "@/lib/db/groups";
 import { validateWorkflowIntegrations } from "@/lib/db/integrations";
 import { groupMembers, workflowGroups, workflows } from "@/lib/db/schema";
+import { READ_ONLY_MESSAGE } from "@/lib/groups-shared";
 import { upgradeNodes } from "@/lib/upgrade-nodes";
 
 // Helper to strip sensitive data from nodes for public viewing
@@ -61,13 +62,11 @@ export async function GET(
       );
     }
 
-    const access = await getWorkflowAccess(workflow, session?.user?.id);
-    const isOwner = access === "owner";
-    // Owners and members of groups it is shared with can edit
-    const canEdit = access !== null;
+    const access = await getWorkflowAccess(workflow.id, session?.user?.id);
+    const canView = access !== null;
 
     // Without owner or group access, the workflow must be public
-    if (!canEdit && workflow.visibility !== "public") {
+    if (!canView && workflow.visibility !== "public") {
       return NextResponse.json(
         { error: "Workflow not found" },
         { status: 404 }
@@ -77,16 +76,17 @@ export async function GET(
     // For public workflows viewed by non-owners, sanitize sensitive data
     const responseData = {
       ...workflow,
-      nodes: canEdit
+      nodes: canView
         ? upgradeNodes(workflow.nodes)
         : sanitizeNodesForPublicView(
             workflow.nodes as Record<string, unknown>[]
           ),
       createdAt: workflow.createdAt.toISOString(),
       updatedAt: workflow.updatedAt.toISOString(),
-      isOwner,
-      canEdit,
-      sharedGroupIds: canEdit ? await getWorkflowGroupIds(workflow.id) : [],
+      isOwner: access?.isOwner ?? false,
+      canEdit: access?.canEdit ?? false,
+      canViewRuns: canView,
+      sharedGroupIds: canView ? await getWorkflowGroupIds(workflow.id) : [],
     };
 
     return NextResponse.json(responseData);
@@ -143,7 +143,6 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Owner, or member of a group the workflow is shared with
     const accessible = await getAccessibleWorkflow(workflowId, session.user.id);
 
     if (!accessible) {
@@ -153,10 +152,14 @@ export async function PATCH(
       );
     }
 
+    if (!accessible.access.canEdit) {
+      return NextResponse.json({ error: READ_ONLY_MESSAGE }, { status: 403 });
+    }
+
     const body = await request.json();
 
     // Only the owner can change who can see the workflow
-    if (body.visibility !== undefined && accessible.access !== "owner") {
+    if (body.visibility !== undefined && !accessible.access.isOwner) {
       return NextResponse.json(
         { error: "Only the owner can change visibility" },
         { status: 403 }
@@ -208,7 +211,7 @@ export async function PATCH(
       ...updatedWorkflow,
       createdAt: updatedWorkflow.createdAt.toISOString(),
       updatedAt: updatedWorkflow.updatedAt.toISOString(),
-      isOwner: accessible.access === "owner",
+      isOwner: accessible.access.isOwner,
       canEdit: true,
     });
   } catch (error) {

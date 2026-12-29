@@ -5,8 +5,10 @@ import { nanoid } from "nanoid";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useIsReadOnlyMember } from "@/hooks/use-is-read-only-member";
 import { api } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
+import { READ_ONLY_MESSAGE } from "@/lib/groups-shared";
 import {
   currentWorkflowNameAtom,
   edgesAtom,
@@ -36,6 +38,7 @@ function createDefaultTriggerNode() {
 export const NewWorkflow = () => {
   const router = useRouter();
   const { data: session } = useSession();
+  const isReadOnlyMember = useIsReadOnlyMember();
   const nodes = useAtomValue(nodesAtom);
   const edges = useAtomValue(edgesAtom);
   const setNodes = useSetAtom(nodesAtom);
@@ -53,6 +56,14 @@ export const NewWorkflow = () => {
   useEffect(() => {
     setHasSidebarBeenShown(false);
   }, [setHasSidebarBeenShown]);
+
+  // A member who opens the address directly
+  useEffect(() => {
+    if (isReadOnlyMember) {
+      toast.error(READ_ONLY_MESSAGE);
+      router.replace("/");
+    }
+  }, [isReadOnlyMember, router]);
 
   // Registration is invite-only, so there is no anonymous fallback anymore
   const ensureSession = useCallback(() => {

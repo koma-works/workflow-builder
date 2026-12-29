@@ -1,3 +1,4 @@
+import { useIsReadOnlyMember } from "@/hooks/use-is-read-only-member";
 import type { OverviewWorkflow } from "@/lib/overview-shared";
 import { cn } from "@/lib/utils";
 import { getRelativeTime } from "@/lib/utils/time";
@@ -41,6 +42,7 @@ export function RunStatus({
   run,
   activeRunCount,
 }: Pick<OverviewWorkflow, "run" | "activeRunCount">) {
+  const isReadOnlyMember = useIsReadOnlyMember();
   if (!run) {
     return <span className="text-muted-foreground text-sm">Not run yet</span>;
   }
@@ -66,7 +68,9 @@ export function RunStatus({
             className={cn("size-2 shrink-0 rounded-full", dot)}
           />
         )}
-        {label}
+        {run.status === "waiting" && isReadOnlyMember
+          ? "Waiting for approval"
+          : label}
         {activeRunCount > 1 && ` (${activeRunCount} runs)`}
       </p>
       <p

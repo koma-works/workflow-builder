@@ -1,8 +1,12 @@
-import { desc } from "drizzle-orm";
+import { desc, getTableColumns, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { resolveActiveGroupId, workflowListCondition } from "@/lib/db/groups";
+import {
+  editableWorkflowCondition,
+  resolveActiveGroupId,
+  workflowListCondition,
+} from "@/lib/db/groups";
 import { workflows } from "@/lib/db/schema";
 
 export async function GET(request: Request) {
@@ -19,7 +23,10 @@ export async function GET(request: Request) {
     const activeGroupId = await resolveActiveGroupId(session.user.id);
 
     const userWorkflows = await db
-      .select()
+      .select({
+        ...getTableColumns(workflows),
+        canEdit: sql<boolean>`${editableWorkflowCondition(session.user.id)}`,
+      })
       .from(workflows)
       .where(workflowListCondition(session.user.id, activeGroupId))
       .orderBy(desc(workflows.updatedAt));

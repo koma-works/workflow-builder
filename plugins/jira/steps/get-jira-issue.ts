@@ -28,12 +28,14 @@ type GetJiraIssueResult =
         updated?: string;
         comments: any[];
         url: string;
+        hasLabels?: boolean;
       };
     }
   | { success: false; error: { message: string } };
 
 export type GetJiraIssueCoreInput = {
   issueKey: string;
+  requiredLabels: string[];
 };
 
 export type GetJiraIssueInput = StepInput &
@@ -187,6 +189,7 @@ async function stepHandler(
         updated: fields.updated,
         comments: comments,
         url: `${baseUrl}/browse/${issue.key}`,
+        hasLabels:  input.requiredLabels.length > 0 ? input.requiredLabels.every((label) => (fields.labels ?? []).includes(label)) : true,
       },
     };
   } catch (error) {

@@ -2,7 +2,13 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { canManageGroup, getGroupById, getMembership } from "@/lib/db/groups";
+import {
+  canManageGroup,
+  getGroupById,
+  getMembership,
+  type WorkflowAccess,
+} from "@/lib/db/groups";
+import { READ_ONLY_MESSAGE } from "@/lib/groups-shared";
 import type { GroupRole } from "@/lib/groups-shared";
 
 export function appOrigin(request: Request): string {
@@ -60,4 +66,12 @@ export async function requireGroupAccess(
   }
 
   return { ok: true, userId: session.user.id, role, groupId };
+}
+
+/** For someone who may not run a workflow. Says why when they can view it */
+export function denyRun(access: WorkflowAccess | null): NextResponse {
+  return NextResponse.json(
+    { error: access ? READ_ONLY_MESSAGE : "Forbidden" },
+    { status: 403 }
+  );
 }

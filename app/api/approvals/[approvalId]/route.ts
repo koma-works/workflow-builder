@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { resumeHook } from "workflow/api";
 import { HookNotFoundError } from "workflow/errors";
+import { denyRun } from "@/lib/api/group-route-helpers";
 import {
   type ApprovalDecision,
   getApprovalToken,
@@ -47,8 +48,9 @@ export async function POST(
       );
     }
     // Whoever may run the workflow may answer
-    if (!(await getWorkflowAccess(found.workflow, session.user.id))) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const access = await getWorkflowAccess(found.workflow.id, session.user.id);
+    if (!access?.canEdit) {
+      return denyRun(access);
     }
 
     const { approval } = found;

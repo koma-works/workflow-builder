@@ -30,6 +30,7 @@ import { integrationsAtom } from "@/lib/integrations-store";
 import type { IntegrationType } from "@/lib/types/integration";
 import { generateWorkflowCode } from "@/lib/workflow-codegen";
 import {
+  canViewRunsAtom,
   clearNodeStatusesAtom,
   currentWorkflowIdAtom,
   currentWorkflowNameAtom,
@@ -55,6 +56,7 @@ import { ActionConfig } from "./config/action-config";
 import { ActionGrid } from "./config/action-grid";
 
 import { TriggerConfig } from "./config/trigger-config";
+import { ReadOnlyNote } from "./read-only-note";
 import { generateNodeCode } from "./utils/code-generators";
 import { WorkflowRuns } from "./workflow-runs";
 
@@ -75,7 +77,8 @@ const MultiSelectionPanel = ({
 }: {
   selectedNodes: { id: string; selected?: boolean }[];
   selectedEdges: { id: string; selected?: boolean }[];
-  onDelete: () => void;
+  /** Left out when the user can't change the workflow */
+  onDelete?: () => void;
 }) => {
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
 
@@ -93,7 +96,7 @@ const MultiSelectionPanel = ({
   const selectionText = selectionParts.join(" and ");
 
   const handleDelete = () => {
-    onDelete();
+    onDelete?.();
     setShowDeleteAlert(false);
   };
 
@@ -111,17 +114,19 @@ const MultiSelectionPanel = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 pt-4">
-            <Button
-              className="text-muted-foreground"
-              onClick={() => setShowDeleteAlert(true)}
-              size="sm"
-              variant="ghost"
-            >
-              <Trash2 className="mr-2 size-4" />
-              Delete
-            </Button>
-          </div>
+          {onDelete && (
+            <div className="flex items-center gap-2 pt-4">
+              <Button
+                className="text-muted-foreground"
+                onClick={() => setShowDeleteAlert(true)}
+                size="sm"
+                variant="ghost"
+              >
+                <Trash2 className="mr-2 size-4" />
+                Delete
+              </Button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -156,6 +161,7 @@ export const PanelInner = () => {
     currentWorkflowNameAtom
   );
   const isOwner = useAtomValue(isWorkflowOwnerAtom);
+  const canViewRuns = useAtomValue(canViewRunsAtom);
   const updateNodeData = useSetAtom(updateNodeDataAtom);
   const deleteNode = useSetAtom(deleteNodeAtom);
   const deleteEdge = useSetAtom(deleteEdgeAtom);
@@ -482,7 +488,7 @@ export const PanelInner = () => {
   if (hasMultipleSelections) {
     return (
       <MultiSelectionPanel
-        onDelete={deleteSelectedItems}
+        onDelete={isOwner ? deleteSelectedItems : undefined}
         selectedEdges={selectedEdges}
         selectedNodes={selectedNodes}
       />
@@ -580,7 +586,7 @@ export const PanelInner = () => {
             >
               Code
             </TabsTrigger>
-            {isOwner && (
+            {canViewRuns && (
               <TabsTrigger
                 className="bg-transparent text-muted-foreground data-[state=active]:text-foreground data-[state=active]:shadow-none"
                 value="runs"
@@ -615,14 +621,7 @@ export const PanelInner = () => {
                   value={currentWorkflowId || "Not saved"}
                 />
               </div>
-              {!isOwner && (
-                <div className="rounded-lg border border-muted bg-muted/30 p-3">
-                  <p className="text-muted-foreground text-sm">
-                    You are viewing a public workflow. Duplicate it to make
-                    changes.
-                  </p>
-                </div>
-              )}
+              {!isOwner && <ReadOnlyNote />}
               {isOwner && (
                 <div className="flex items-center gap-2 pt-4">
                   <Button
@@ -647,7 +646,7 @@ export const PanelInner = () => {
               )}
             </div>
           </TabsContent>
-          {isOwner && (
+          {canViewRuns && (
             <TabsContent className="flex flex-col overflow-hidden" value="runs">
               {/* Actions in content header */}
               <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2">
@@ -663,15 +662,17 @@ export const PanelInner = () => {
                   />
                   Refresh
                 </Button>
-                <Button
-                  className="text-muted-foreground"
-                  onClick={() => setShowDeleteRunsAlert(true)}
-                  size="sm"
-                  variant="ghost"
-                >
-                  <Eraser className="mr-2 size-4" />
-                  Clear All
-                </Button>
+                {isOwner && (
+                  <Button
+                    className="text-muted-foreground"
+                    onClick={() => setShowDeleteRunsAlert(true)}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    <Eraser className="mr-2 size-4" />
+                    Clear All
+                  </Button>
+                )}
               </div>
               <div className="flex-1 space-y-4 overflow-y-auto p-4">
                 <WorkflowRuns
@@ -778,7 +779,7 @@ export const PanelInner = () => {
               Code
             </TabsTrigger>
           ) : null}
-          {isOwner && (
+          {canViewRuns && (
             <TabsTrigger
               className="bg-transparent text-muted-foreground data-[state=active]:text-foreground data-[state=active]:shadow-none"
               value="runs"
@@ -876,14 +877,7 @@ export const PanelInner = () => {
                 </>
               ) : null}
 
-              {!isOwner && (
-                <div className="rounded-lg border border-muted bg-muted/30 p-3">
-                  <p className="text-muted-foreground text-sm">
-                    You are viewing a public workflow. Duplicate it to make
-                    changes.
-                  </p>
-                </div>
-              )}
+              {!isOwner && <ReadOnlyNote />}
 
               {/* Actions moved into content */}
               {isOwner && (
@@ -994,7 +988,7 @@ export const PanelInner = () => {
             );
           })()}
         </TabsContent>
-        {isOwner && (
+        {canViewRuns && (
           <TabsContent className="flex flex-col overflow-hidden" value="runs">
             {/* Actions in content header */}
             <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2">
@@ -1010,15 +1004,17 @@ export const PanelInner = () => {
                 />
                 Refresh
               </Button>
-              <Button
-                className="text-muted-foreground"
-                onClick={() => setShowDeleteRunsAlert(true)}
-                size="sm"
-                variant="ghost"
-              >
-                <Eraser className="mr-2 size-4" />
-                Clear All
-              </Button>
+              {isOwner && (
+                <Button
+                  className="text-muted-foreground"
+                  onClick={() => setShowDeleteRunsAlert(true)}
+                  size="sm"
+                  variant="ghost"
+                >
+                  <Eraser className="mr-2 size-4" />
+                  Clear All
+                </Button>
+              )}
             </div>
             <div className="flex-1 space-y-4 overflow-y-auto p-4">
               <WorkflowRuns

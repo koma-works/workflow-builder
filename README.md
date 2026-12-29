@@ -71,7 +71,8 @@ Groups let people work on the same workflows without sharing passwords or tokens
 
 | | Member | Admin | Owner |
 | --- | :---: | :---: | :---: |
-| Open, edit and run workflows shared with the group | ✓ | ✓ | ✓ |
+| See the group's workflows and their runs | ✓ | ✓ | ✓ |
+| Create, edit and run workflows, and approve waiting steps | | ✓ | ✓ |
 | Use the group's connections in workflows | ✓ | ✓ | ✓ |
 | Add, view, edit and delete the group's connections | | ✓ | ✓ |
 | Create and revoke the group's API keys | | ✓ | ✓ |
@@ -92,7 +93,7 @@ Registration is closed without a valid invite link. A link works for any number 
 
 ### Sharing workflows
 
-Use **Share with groups** in the workflow toolbar. Members can open, edit and run a shared workflow. Only the person who created it can delete it, share it or make it public.
+Use **Share with groups** in the workflow toolbar. Members can open a shared workflow and see its runs, but not change or run it, even when they created it. Owners and admins of the group can edit and run it. Only the person who created it can share it or make it public, and only while they can edit it. A workflow that is in no group belongs to the person who created it.
 
 ### Sharing connections
 

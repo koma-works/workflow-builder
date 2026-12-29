@@ -22,6 +22,8 @@ export type OverviewWorkflow = {
   /** False when only its creator can see it */
   isShared: boolean;
   isOwner: boolean;
+  /** False when the user can only look at it and its runs */
+  canEdit: boolean;
   activeRunCount: number;
   /** The run that tells the workflow's status: a waiting, active or finished one */
   run: OverviewRun | null;

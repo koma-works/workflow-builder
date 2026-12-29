@@ -3,8 +3,12 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { runStatus } from "@/lib/db/approvals";
-import { accessibleWorkflowCondition } from "@/lib/db/groups";
+import {
+  accessibleWorkflowCondition,
+  getWorkflowAccess,
+} from "@/lib/db/groups";
 import { workflowExecutions, workflows } from "@/lib/db/schema";
+import { READ_ONLY_MESSAGE } from "@/lib/groups-shared";
 
 export async function GET(
   request: Request,
@@ -70,19 +74,16 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify workflow ownership
-    const workflow = await db.query.workflows.findFirst({
-      where: and(
-        eq(workflows.id, workflowId),
-        eq(workflows.userId, session.user.id)
-      ),
-    });
-
-    if (!workflow) {
+    // Only the creator can delete runs, unless they can only view the workflow
+    const access = await getWorkflowAccess(workflowId, session.user.id);
+    if (!access?.isOwner) {
       return NextResponse.json(
         { error: "Workflow not found" },
         { status: 404 }
       );
+    }
+    if (!access.canEdit) {
+      return NextResponse.json({ error: READ_ONLY_MESSAGE }, { status: 403 });
     }
 
     // Get all execution IDs for this workflow

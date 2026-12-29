@@ -9,12 +9,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { useSession } from "@/lib/auth-client";
 import { resetEditorAtom } from "@/lib/workflow-store";
 
-/** Header, scroll area and sign-in check of the projects and tickets pages */
+/** Header, scroll area and sign-in check of the projects, tickets and docs pages */
 export function ProjectsShell({
   section = "projects",
   children,
 }: {
-  section?: "projects" | "tickets";
+  section?: "projects" | "tickets" | "docs";
   children: ReactNode;
 }) {
   const { data: session, isPending } = useSession();
@@ -40,7 +40,7 @@ export function ProjectsShell({
         {!(isPending || session) && (
           <div className="mx-auto max-w-md py-24">
             <h1 className="display mb-8 text-4xl">
-              Sign in to see your {section}
+              Sign in to see {section === "docs" ? "the" : "your"} {section}
             </h1>
             <AuthDialog>
               <Button>Sign in</Button>

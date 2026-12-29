@@ -27,6 +27,7 @@ import { integrationsAtom } from "@/lib/integrations-store";
 import type { IntegrationType } from "@/lib/types/integration";
 import { generateWorkflowCode } from "@/lib/workflow-codegen";
 import {
+  canViewRunsAtom,
   clearNodeStatusesAtom,
   clearWorkflowAtom,
   currentWorkflowIdAtom,
@@ -48,6 +49,7 @@ import { findActionById } from "@/plugins";
 import { ActionConfig } from "../workflow/config/action-config";
 import { ActionGrid } from "../workflow/config/action-grid";
 import { TriggerConfig } from "../workflow/config/trigger-config";
+import { ReadOnlyNote } from "../workflow/read-only-note";
 import { generateNodeCode } from "../workflow/utils/code-generators";
 import { WorkflowRuns } from "../workflow/workflow-runs";
 import type { OverlayComponentProps } from "./types";
@@ -95,6 +97,7 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
     currentWorkflowNameAtom
   );
   const isOwner = useAtomValue(isWorkflowOwnerAtom);
+  const canViewRuns = useAtomValue(canViewRunsAtom);
   const isCreator = useAtomValue(isWorkflowCreatorAtom);
   const updateNodeData = useSetAtom(updateNodeDataAtom);
   const deleteNode = useSetAtom(deleteNodeAtom);
@@ -257,7 +260,7 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
       const validTab =
         activeTab === "properties" ||
         activeTab === "code" ||
-        (activeTab === "runs" && isOwner)
+        (activeTab === "runs" && canViewRuns)
           ? activeTab
           : "properties";
       switch (validTab) {
@@ -411,7 +414,7 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
     const validWorkflowTab =
       activeTab === "properties" ||
       activeTab === "code" ||
-      (activeTab === "runs" && isOwner)
+      (activeTab === "runs" && canViewRuns)
         ? activeTab
         : "properties";
 
@@ -439,14 +442,7 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
                   value={currentWorkflowId || "Not saved"}
                 />
               </div>
-              {!isOwner && (
-                <div className="rounded-lg border border-muted bg-muted/30 p-3">
-                  <p className="text-muted-foreground text-sm">
-                    You are viewing a public workflow. Duplicate it to make
-                    changes.
-                  </p>
-                </div>
-              )}
+              {!isOwner && <ReadOnlyNote />}
               {isOwner && (
                 <div className="flex items-center gap-2 pt-2">
                   <Button onClick={handleClearWorkflow} variant="ghost">
@@ -501,7 +497,7 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
             </div>
           )}
 
-          {validWorkflowTab === "runs" && isOwner && (
+          {validWorkflowTab === "runs" && canViewRuns && (
             <div className="flex h-full flex-col">
               <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2">
                 <Button
@@ -515,14 +511,16 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
                     className={`size-4 ${isRefreshing ? "animate-spin" : ""}`}
                   />
                 </Button>
-                <Button
-                  className="text-muted-foreground"
-                  onClick={handleDeleteAllRuns}
-                  size="icon"
-                  variant="ghost"
-                >
-                  <Eraser className="size-4" />
-                </Button>
+                {isOwner && (
+                  <Button
+                    className="text-muted-foreground"
+                    onClick={handleDeleteAllRuns}
+                    size="icon"
+                    variant="ghost"
+                  >
+                    <Eraser className="size-4" />
+                  </Button>
+                )}
               </div>
               <div className="flex-1 overflow-y-auto p-4">
                 <WorkflowRuns
@@ -560,7 +558,7 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
             <Code className="size-5" />
             Code
           </button>
-          {isOwner && (
+          {canViewRuns && (
             <button
               className={`flex flex-1 flex-col items-center gap-1 py-3 font-medium text-xs transition-colors ${
                 validWorkflowTab === "runs"
@@ -734,7 +732,7 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
           </div>
         )}
 
-        {activeTab === "runs" && isOwner && (
+        {activeTab === "runs" && canViewRuns && (
           <div className="flex h-full flex-col">
             <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2">
               <Button
@@ -749,15 +747,17 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
                 />
                 Refresh
               </Button>
-              <Button
-                className="text-muted-foreground"
-                onClick={handleDeleteAllRuns}
-                size="sm"
-                variant="ghost"
-              >
-                <Eraser className="mr-2 size-4" />
-                Clear All
-              </Button>
+              {isOwner && (
+                <Button
+                  className="text-muted-foreground"
+                  onClick={handleDeleteAllRuns}
+                  size="sm"
+                  variant="ghost"
+                >
+                  <Eraser className="mr-2 size-4" />
+                  Clear All
+                </Button>
+              )}
             </div>
             <div className="flex-1 overflow-y-auto p-4">
               <WorkflowRuns
@@ -795,7 +795,7 @@ export function ConfigurationOverlay({ overlayId }: ConfigurationOverlayProps) {
             Code
           </button>
         )}
-        {isOwner && (
+        {canViewRuns && (
           <button
             className={`flex flex-1 flex-col items-center gap-1 py-3 font-medium text-xs transition-colors ${
               activeTab === "runs" ? "text-foreground" : "text-muted-foreground"

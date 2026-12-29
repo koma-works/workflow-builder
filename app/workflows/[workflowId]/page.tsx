@@ -27,6 +27,7 @@ import {
   isGeneratingAtom,
   agentSheetWidthAtom,
   approvalDockHeightAtom,
+  canViewRunsAtom,
   isPanelAnimatingAtom,
   isSavingAtom,
   isSidebarCollapsedAtom,
@@ -134,6 +135,7 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
   );
   const [isOwner, setIsWorkflowOwner] = useAtom(isWorkflowOwnerAtom);
   const setIsWorkflowCreator = useSetAtom(isWorkflowCreatorAtom);
+  const setCanViewRuns = useSetAtom(canViewRunsAtom);
   const setGlobalIntegrations = useSetAtom(integrationsAtom);
   const setIntegrationsLoaded = useSetAtom(integrationsLoadedAtom);
   const integrationsVersion = useAtomValue(integrationsVersionAtom);
@@ -330,9 +332,10 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
       setCurrentWorkflowVisibility(
         (workflow.visibility as WorkflowVisibility) ?? "private"
       );
-      // Shared group members can edit too; default to true if not set
+      // Group members can only view it; default to true if not set
       setIsWorkflowOwner(workflow.canEdit ?? workflow.isOwner !== false);
       setIsWorkflowCreator(workflow.isOwner !== false);
+      setCanViewRuns(workflow.canViewRuns ?? true);
       setHasUnsavedChanges(false);
       setWorkflowNotFound(false);
     } catch (error) {
@@ -348,6 +351,7 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
     setCurrentWorkflowVisibility,
     setIsWorkflowOwner,
     setIsWorkflowCreator,
+    setCanViewRuns,
     setHasUnsavedChanges,
     setWorkflowNotFound,
   ]);
@@ -449,7 +453,7 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
 
   // Keyboard shortcuts
   const handleSave = useCallback(async () => {
-    if (!currentWorkflowId || isGenerating) {
+    if (!(currentWorkflowId && isOwner) || isGenerating) {
       return;
     }
     setIsSaving(true);
@@ -464,6 +468,7 @@ const WorkflowEditor = ({ params }: WorkflowPageProps) => {
     }
   }, [
     currentWorkflowId,
+    isOwner,
     nodes,
     edges,
     isGenerating,

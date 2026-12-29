@@ -394,7 +394,41 @@ export function manageableIntegrationCondition(userId: string): SQL {
   ) as SQL;
 }
 
-export type ResourceAccess = "owner" | "shared" | null;
+/**
+ * SQL condition: the user may change and run the workflow. In a group that
+ * takes an owner or admin, also when a member created the workflow. A workflow
+ * that is in no group belongs to its creator.
+ */
+export function editableWorkflowCondition(userId: string): SQL {
+  const inManagedGroup = db
+    .select({ id: workflowGroups.workflowId })
+    .from(workflowGroups)
+    .where(inArray(workflowGroups.groupId, managedGroupIdsQuery(userId)));
+  const inAnyGroup = db
+    .select({ id: workflowGroups.workflowId })
+    .from(workflowGroups);
+  return or(
+    inArray(workflows.id, inManagedGroup),
+    and(eq(workflows.userId, userId), notInArray(workflows.id, inAnyGroup))
+  ) as SQL;
+}
+
+/**
+ * Whether the user may add workflows where they are working now. They land in
+ * the active group, where members can only look.
+ */
+export async function canCreateWorkflows(userId: string): Promise<boolean> {
+  const groupId = await resolveActiveGroupId(userId);
+  return !groupId || canManageGroup(await getMembership(groupId, userId));
+}
+
+/** What someone who can see a workflow may do with it */
+export type WorkflowAccess = {
+  /** They created it */
+  isOwner: boolean;
+  /** They may change and run it, not only look at it and its runs */
+  canEdit: boolean;
+};
 
 /**
  * Returns the workflow together with how the user can access it, or null
@@ -404,43 +438,35 @@ export async function getAccessibleWorkflow(
   workflowId: string,
   userId: string
 ) {
-  const [workflow] = await db
-    .select()
+  const [row] = await db
+    .select({
+      workflow: workflows,
+      canEdit: sql<boolean>`${editableWorkflowCondition(userId)}`,
+    })
     .from(workflows)
     .where(
       and(eq(workflows.id, workflowId), accessibleWorkflowCondition(userId))
     )
     .limit(1);
-  if (!workflow) {
+  if (!row) {
     return null;
   }
-  const access: ResourceAccess =
-    workflow.userId === userId ? "owner" : "shared";
+  const { workflow, canEdit } = row;
+  const access: WorkflowAccess = {
+    isOwner: workflow.userId === userId,
+    canEdit,
+  };
   return { workflow, access };
 }
 
 export async function getWorkflowAccess(
-  workflow: { id: string; userId: string },
+  workflowId: string,
   userId: string | undefined
-): Promise<ResourceAccess> {
+): Promise<WorkflowAccess | null> {
   if (!userId) {
     return null;
   }
-  if (workflow.userId === userId) {
-    return "owner";
-  }
-  const [row] = await db
-    .select({ groupId: workflowGroups.groupId })
-    .from(workflowGroups)
-    .innerJoin(groupMembers, eq(groupMembers.groupId, workflowGroups.groupId))
-    .where(
-      and(
-        eq(workflowGroups.workflowId, workflow.id),
-        eq(groupMembers.userId, userId)
-      )
-    )
-    .limit(1);
-  return row ? "shared" : null;
+  return (await getAccessibleWorkflow(workflowId, userId))?.access ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -482,27 +508,35 @@ export async function userBelongsToAllGroups(
   return groupIds.every((id) => memberOf.has(id));
 }
 
+/** Whether the user is an owner or admin of every group in the list */
+export async function userManagesAllGroups(
+  userId: string,
+  groupIds: string[]
+): Promise<boolean> {
+  const managed = new Set(
+    (await managedGroupIdsQuery(userId)).map(({ id }) => id)
+  );
+  return groupIds.every((id) => managed.has(id));
+}
+
 /**
  * Replace the groups a workflow is shared with. Only groups the acting user
- * belongs to are touched, so a user can't un-share from a group they can't see.
+ * manages are touched, because members can't change what a group has.
  */
 export async function setWorkflowGroups(
   workflowId: string,
   actingUserId: string,
   groupIds: string[]
 ) {
-  const memberOf = await getUserGroupIds(actingUserId);
   await db.transaction(async (tx) => {
-    if (memberOf.length > 0) {
-      await tx
-        .delete(workflowGroups)
-        .where(
-          and(
-            eq(workflowGroups.workflowId, workflowId),
-            inArray(workflowGroups.groupId, memberOf)
-          )
-        );
-    }
+    await tx
+      .delete(workflowGroups)
+      .where(
+        and(
+          eq(workflowGroups.workflowId, workflowId),
+          inArray(workflowGroups.groupId, managedGroupIdsQuery(actingUserId))
+        )
+      );
     if (groupIds.length > 0) {
       await tx
         .insert(workflowGroups)

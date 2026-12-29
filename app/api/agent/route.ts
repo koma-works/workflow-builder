@@ -20,7 +20,11 @@ import { getClientTools } from "@/lib/agent/client-tools";
 import { getInstructions } from "@/lib/agent/instructions";
 import { createServerTools } from "@/lib/agent/server-tools";
 import { auth } from "@/lib/auth";
-import { getGroupById, resolveActiveGroupId } from "@/lib/db/groups";
+import {
+  canCreateWorkflows,
+  getGroupById,
+  resolveActiveGroupId,
+} from "@/lib/db/groups";
 
 export const maxDuration = 300;
 
@@ -149,7 +153,9 @@ export async function POST(request: Request) {
     const userId = session.user.id;
     const activeGroupId = await resolveActiveGroupId(userId);
     const group = activeGroupId ? await getGroupById(activeGroupId) : null;
-    const autonomy = parseAutonomy(body.autonomy);
+    // A member can only look, whatever they set
+    const isReadOnly = !(await canCreateWorkflows(userId));
+    const autonomy = isReadOnly ? "look" : parseAutonomy(body.autonomy);
     const tools = {
       ...createServerTools({ userId, activeGroupId }),
       ...getClientTools(autonomy),
@@ -159,6 +165,7 @@ export async function POST(request: Request) {
       model: MODEL,
       instructions: getInstructions({
         autonomy,
+        isReadOnly,
         timeZone: parseTimeZone(body.timeZone),
         groupName: group?.name,
         messages,

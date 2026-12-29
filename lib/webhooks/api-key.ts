@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { getWorkflowGroupIds } from "@/lib/db/groups";
+import { getWorkflowAccess, getWorkflowGroupIds } from "@/lib/db/groups";
 import { type ApiKey, apiKeys } from "@/lib/db/schema";
 import { WebhookError } from "./webhook-error";
 
@@ -37,14 +37,16 @@ export async function findApiKey(request: Request): Promise<ApiKey> {
 }
 
 /**
- * A personal key starts workflows of its owner. A group key starts any
- * workflow shared with that group.
+ * A personal key starts workflows that its owner created and may still run. A
+ * group key starts any workflow shared with that group.
  */
 export async function canStartWorkflow(
   apiKey: ApiKey,
-  workflow: { id: string; userId: string }
+  workflow: { id: string }
 ): Promise<boolean> {
-  return apiKey.groupId
-    ? (await getWorkflowGroupIds(workflow.id)).includes(apiKey.groupId)
-    : apiKey.userId === workflow.userId;
+  if (apiKey.groupId) {
+    return (await getWorkflowGroupIds(workflow.id)).includes(apiKey.groupId);
+  }
+  const access = await getWorkflowAccess(workflow.id, apiKey.userId);
+  return Boolean(access?.isOwner && access.canEdit);
 }

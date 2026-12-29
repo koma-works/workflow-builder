@@ -125,7 +125,8 @@ Pick other [Google fonts](https://fonts.google.com) in `brand/fonts.ts` and keep
 ### What the brand folder doesn't cover
 
 - **`docs/one-pager.html`**, the public page at `/about`. It has its own logo, colors and link preview addresses. Edit it, or delete `app/about`.
-- **`components/architecture-diagram/software-factory.ts`**, the diagram behind the **Architecture** button. It describes the original author's setup.
+- **`components/architecture-diagram/software-factory.ts`**, the chart on the **Architecture** page of the Docs tab. It describes the original author's setup.
+- **`components/docs/pages/`**, the other pages of the Docs tab. Change them when your team works differently.
 - **`public/koma.png`, `public/komaflow.png`, `public/komaflow-dark.png`, `public/social-01-cover.png`**. Delete them once `/about` no longer uses them.
 - **`package.json`** (`name`), and the clone address in `README.md`.
 

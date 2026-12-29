@@ -35,12 +35,15 @@ export const currentWorkflowIdAtom = atom<string | null>(null);
 export const currentWorkflowNameAtom = atom<string>("");
 export const currentWorkflowVisibilityAtom =
   atom<WorkflowVisibility>("private");
-// Whether the current user can edit this workflow: its owner, or a member of a
-// group it is shared with
+// Whether the current user can edit and run this workflow: an owner or admin of
+// a group it is in, or its creator while it is in no group
 export const isWorkflowOwnerAtom = atom<boolean>(true);
 // Whether the current user created this workflow (can share, change
 // visibility and delete it)
 export const isWorkflowCreatorAtom = atom<boolean>(true);
+// Whether the current user can see its runs. Group members can, but someone who
+// opens a public workflow of others can't
+export const canViewRunsAtom = atom<boolean>(true);
 
 // UI state atoms
 export const propertiesPanelActiveTabAtom = atom<string>("properties");
@@ -95,8 +98,8 @@ export const autosaveAtom = atom(
     const nodes = get(nodesAtom);
     const edges = get(edgesAtom);
 
-    // Only autosave if we have a workflow ID
-    if (!workflowId) {
+    // Only autosave a workflow that exists and may be changed
+    if (!(workflowId && get(isWorkflowOwnerAtom))) {
       return;
     }
 
@@ -674,6 +677,9 @@ export const resetEditorAtom = atom(null, (_get, set) => {
   set(isExecutingAtom, false);
   set(hasUnsavedChangesAtom, false);
   set(workflowNotFoundAtom, false);
+  set(isWorkflowOwnerAtom, true);
+  set(isWorkflowCreatorAtom, true);
+  set(canViewRunsAtom, true);
   set(historyAtom, []);
   set(futureAtom, []);
 });

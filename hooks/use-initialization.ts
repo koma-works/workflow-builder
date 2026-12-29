@@ -12,11 +12,13 @@ import {
   initializesRepository,
 } from "@/lib/ticket-launch";
 
-/** The first one that was created, so a copy never takes its place */
+/** The first one that was created and that the user may start, so a copy never takes its place */
 async function findWorkflow(): Promise<SavedWorkflow | undefined> {
   const workflows = await api.workflow.getAll();
   return workflows
-    .filter(({ nodes }) => initializesRepository(nodes))
+    .filter(
+      ({ nodes, canEdit }) => canEdit !== false && initializesRepository(nodes)
+    )
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .at(0);
 }

@@ -6,6 +6,7 @@ import type { OverviewGroup, OverviewWorkflow } from "../overview-shared";
 import { SINGLE_NODE_RUN_KEY } from "../single-node-run";
 import { runStatus } from "./approvals";
 import {
+  editableWorkflowCondition,
   listGroupsForUser,
   resolveActiveGroupId,
   workflowListCondition,
@@ -73,6 +74,7 @@ async function getOverviewWorkflows(
       name: workflows.name,
       description: workflows.description,
       updatedAt: workflows.updatedAt,
+      canEdit: sql<boolean>`${editableWorkflowCondition(userId)}`,
     })
     .from(workflows)
     .where(workflowListCondition(userId, activeGroupId))
@@ -129,6 +131,7 @@ async function getOverviewWorkflows(
         description: row.description,
         updatedAt: row.updatedAt.toISOString(),
         isOwner: row.userId === userId,
+        canEdit: row.canEdit,
         isShared: sharedIds.has(row.id),
         activeRunCount: activeByWorkflow.get(row.id) ?? 0,
         run: run

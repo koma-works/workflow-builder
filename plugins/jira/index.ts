@@ -152,6 +152,7 @@ const jiraPlugin: IntegrationPlugin = {
         { field: "labels", description: "Array of labels" },
         { field: "comments", description: "Comments as returned by Jira" },
         { field: "url", description: "URL to view the issue" },
+        { field: "hasLabels", description: "True when all required labels are present" },
       ],
       configFields: [
         {
@@ -161,6 +162,13 @@ const jiraPlugin: IntegrationPlugin = {
           placeholder: "PROJ-123 or {{NodeName.key}}",
           example: "PROJ-123",
           required: true,
+        },
+        {
+          key: "requiredLabels",
+          label: "Required Labels",
+          type: "template-input",
+          placeholder: "Comma separated: backend, urgent",
+          example: "backend, urgent",
         },
       ],
     },

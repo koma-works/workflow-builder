@@ -34,6 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useIsReadOnlyMember } from "@/hooks/use-is-read-only-member";
 import { api } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
 import { integrationsAtom } from "@/lib/integrations-store";
@@ -54,6 +55,7 @@ import {
   isExecutingAtom,
   isGeneratingAtom,
   isSavingAtom,
+  canViewRunsAtom,
   isWorkflowCreatorAtom,
   isWorkflowOwnerAtom,
   nodesAtom,
@@ -85,6 +87,7 @@ import { ShareGroupsOverlay } from "../overlays/share-groups-overlay";
 import { WorkflowIssuesOverlay } from "../overlays/workflow-issues-overlay";
 import { WorkflowIcon } from "../ui/workflow-icon";
 import { UserMenu } from "../workflows/user-menu";
+import { Badge } from "../ui/badge";
 
 type WorkflowToolbarProps = {
   workflowId?: string;
@@ -651,6 +654,7 @@ function useWorkflowState() {
   );
   const isOwner = useAtomValue(isWorkflowOwnerAtom);
   const isCreator = useAtomValue(isWorkflowCreatorAtom);
+  const canViewRuns = useAtomValue(canViewRunsAtom);
   const router = useRouter();
   const [isSaving, setIsSaving] = useAtom(isSavingAtom);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useAtom(
@@ -709,6 +713,7 @@ function useWorkflowState() {
     setWorkflowVisibility,
     isOwner,
     isCreator,
+    canViewRuns,
     router,
     isSaving,
     setIsSaving,
@@ -768,6 +773,7 @@ function useWorkflowActions(state: ReturnType<typeof useWorkflowState>) {
     setTriggerExecute,
     singleNodeRunRequest,
     setSingleNodeRunRequest,
+    isOwner,
     router,
     session,
   } = state;
@@ -794,9 +800,11 @@ function useWorkflowActions(state: ReturnType<typeof useWorkflowState>) {
   useEffect(() => {
     if (triggerExecute) {
       setTriggerExecute(false);
-      handleExecute();
+      if (isOwner) {
+        handleExecute();
+      }
     }
-  }, [triggerExecute, setTriggerExecute, handleExecute]);
+  }, [triggerExecute, setTriggerExecute, isOwner, handleExecute]);
 
   // Listen for a single-step run confirmed in its dialog
   useEffect(() => {
@@ -998,14 +1006,30 @@ function ToolbarActions({
   const selectedEdge = edges.find((edge) => edge.id === selectedEdgeId);
   const hasSelection = selectedNode || selectedEdge;
 
-  // For non-owners viewing public workflows, don't show toolbar actions
-  // (Duplicate button is now in the main toolbar next to Sign In)
-  if (workflowId && !state.isOwner) {
+  if (!workflowId) {
     return null;
   }
 
-  if (!workflowId) {
-    return null;
+  // Without the side panel, this is the only way to a workflow's runs
+  const configurationButton = (
+    <Button
+      className="border hover:bg-black/5 dark:hover:bg-white/5"
+      onClick={() => openOverlay(ConfigurationOverlay, {})}
+      size="icon"
+      title="Configuration"
+      variant="secondary"
+    >
+      <Settings2 className="size-4" />
+    </Button>
+  );
+
+  if (!state.isOwner) {
+    return state.canViewRuns ? (
+      <>
+        <div className="lg:hidden">{configurationButton}</div>
+        <DownloadButton actions={actions} state={state} />
+      </>
+    ) : null;
   }
 
   const handleDeleteConfirm = () => {
@@ -1110,15 +1134,7 @@ function ToolbarActions({
 
       {/* Properties - Mobile Vertical (always visible) */}
       <ButtonGroup className="flex lg:hidden" orientation="vertical">
-        <Button
-          className="border hover:bg-black/5 dark:hover:bg-white/5"
-          onClick={() => openOverlay(ConfigurationOverlay, {})}
-          size="icon"
-          title="Configuration"
-          variant="secondary"
-        >
-          <Settings2 className="size-4" />
-        </Button>
+        {configurationButton}
         {/* Delete - Show when node or edge is selected */}
         {hasSelection && (
           <Button
@@ -1435,6 +1451,7 @@ function WorkflowMenuComponent({
   state: ReturnType<typeof useWorkflowState>;
   actions: ReturnType<typeof useWorkflowActions>;
 }) {
+  const isReadOnlyMember = useIsReadOnlyMember();
   return (
     <div className="flex flex-col gap-1">
       <div className="flex h-9 max-w-[160px] items-center overflow-hidden rounded-md border bg-secondary text-secondary-foreground sm:max-w-none">
@@ -1454,16 +1471,20 @@ function WorkflowMenuComponent({
             <ChevronDown className="size-3 shrink-0 opacity-50" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64">
-            <DropdownMenuItem
-              asChild
-              className="flex items-center justify-between"
-            >
-              <Link href="/workflows/new">
-                New Workflow{" "}
-                {!workflowId && <Check className="size-4 shrink-0" />}
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
+            {!isReadOnlyMember && (
+              <>
+                <DropdownMenuItem
+                  asChild
+                  className="flex items-center justify-between"
+                >
+                  <Link href="/workflows/new">
+                    New Workflow{" "}
+                    {!workflowId && <Check className="size-4 shrink-0" />}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
             {state.allWorkflows.length === 0 ? (
               <DropdownMenuItem disabled>No workflows found</DropdownMenuItem>
             ) : (
@@ -1487,6 +1508,7 @@ function WorkflowMenuComponent({
       </div>
       {workflowId && !state.isOwner && (
         <span className="text-muted-foreground text-xs uppercase lg:hidden">
+          <Lock className="size-3 shrink-0" />
           Read-only
         </span>
       )}
@@ -1522,9 +1544,10 @@ export const WorkflowToolbar = ({ workflowId }: WorkflowToolbarProps) => {
             workflowId={workflowId}
           />
           {workflowId && !state.isOwner && (
-            <span className="hidden text-muted-foreground text-xs uppercase lg:inline">
-              Read-only
-            </span>
+            <Badge className="hidden text-xs lg:inline-flex bg-primary text-secondary-foreground">
+              <Lock className="size-3 shrink-0" />
+              <span className="text-sm shrink-0">Read only</span>
+            </Badge>
           )}
         </div>
       </Panel>

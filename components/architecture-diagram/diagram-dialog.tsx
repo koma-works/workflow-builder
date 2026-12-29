@@ -1,6 +1,6 @@
 "use client";
 
-import { Network } from "lucide-react";
+import { Maximize2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,7 +26,7 @@ export function DiagramDialog({
     <Dialog onOpenChange={setIsOpen} open={isOpen}>
       <DialogTrigger asChild>
         <Button variant="outline">
-          <Network />
+          <Maximize2 />
           {label}
         </Button>
       </DialogTrigger>

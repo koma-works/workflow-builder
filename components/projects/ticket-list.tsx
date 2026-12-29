@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useIsReadOnlyMember } from "@/hooks/use-is-read-only-member";
 import { useLoad } from "@/hooks/use-load";
 import { isActiveRun, useTicketRuns } from "@/hooks/use-ticket-runs";
 import { api } from "@/lib/api-client";
@@ -30,6 +31,7 @@ function TicketRow({
   run: TicketRun | undefined;
   onStart: () => void;
 }) {
+  const isReadOnlyMember = useIsReadOnlyMember();
   const details = [
     ticket.issueType,
     ticket.priority,
@@ -72,16 +74,18 @@ function TicketRow({
       ) : (
         <span className="text-muted-foreground text-sm">Not started</span>
       )}
-      <Button
-        aria-label={`Start a workflow for ${ticket.key}`}
-        className="w-fit"
-        onClick={onStart}
-        size="sm"
-        variant="outline"
-      >
-        <Play />
-        Start
-      </Button>
+      {!isReadOnlyMember && (
+        <Button
+          aria-label={`Start a workflow for ${ticket.key}`}
+          className="w-fit"
+          onClick={onStart}
+          size="sm"
+          variant="outline"
+        >
+          <Play />
+          Start
+        </Button>
+      )}
     </li>
   );
 }

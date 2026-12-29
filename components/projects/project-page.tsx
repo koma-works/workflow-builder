@@ -4,6 +4,7 @@ import { ExternalLink, Play } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useIsReadOnlyMember } from "@/hooks/use-is-read-only-member";
 import { useLoad } from "@/hooks/use-load";
 import { api } from "@/lib/api-client";
 import { LoadState } from "./load-state";
@@ -24,6 +25,7 @@ export function ProjectPage({
   assignee: string | null;
 }) {
   const [isStarting, setIsStarting] = useState(false);
+  const isReadOnlyMember = useIsReadOnlyMember();
   const { data, error, isLoading, reload } = useLoad(
     `${connection}/${projectKey}?statuses=${statuses?.join(",")}&assignee=${assignee}`,
     () => api.project.get(projectKey, connection, statuses, assignee)
@@ -55,10 +57,12 @@ export function ProjectPage({
             </a>
           </p>
         </div>
-        <Button onClick={() => setIsStarting(true)}>
-          <Play />
-          Start workflow
-        </Button>
+        {!isReadOnlyMember && (
+          <Button onClick={() => setIsStarting(true)}>
+            <Play />
+            Start workflow
+          </Button>
+        )}
       </div>
 
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">

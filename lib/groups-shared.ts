@@ -2,6 +2,10 @@
 
 export type GroupRole = "owner" | "admin" | "member";
 
+/** Shown and returned when a member tries to change or run a workflow */
+export const READ_ONLY_MESSAGE =
+  "Members can only view this group's workflows and runs. Ask a group owner or admin for access.";
+
 export type GroupSummary = {
   id: string;
   name: string;

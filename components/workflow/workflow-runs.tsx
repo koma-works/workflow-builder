@@ -1,6 +1,6 @@
 "use client";
 
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import {
   Ban,
   Check,
@@ -37,6 +37,7 @@ import {
   currentWorkflowIdAtom,
   executionLogsAtom,
   selectedExecutionIdAtom,
+  isWorkflowOwnerAtom,
 } from "@/lib/workflow-store";
 import { findActionById } from "@/plugins";
 import { Button } from "../ui/button";
@@ -417,15 +418,25 @@ function OutputDisplay({
   );
 }
 
+/** Members see that a run waits, but can't answer it */
+function useWaitingLabel(): string {
+  return useAtomValue(isWorkflowOwnerAtom)
+    ? "Waiting for you"
+    : "Waiting for approval";
+}
+
 /** What a gate asks, or how it was answered. Null for a log of a normal step. */
-function getApprovalTitle(log: ExecutionLog): string | null {
+function getApprovalTitle(
+  log: ExecutionLog,
+  waitingLabel: string
+): string | null {
   if (log.nodeType !== APPROVAL_NODE_TYPE) {
     return null;
   }
   const { items } = log.input as { items: ApprovalItem[] };
   const outcome = log.output as ApprovalOutcome | null;
   if (!outcome) {
-    return `Waiting for you: ${describeAction(
+    return `${waitingLabel}: ${describeAction(
       items,
       items.map(({ id }) => id)
     )}?`;
@@ -473,7 +484,7 @@ function ExecutionLogEntry({
   isLast: boolean;
 }) {
   const status = isDeclined(log) ? "declined" : log.status;
-  const approvalTitle = getApprovalTitle(log);
+  const approvalTitle = getApprovalTitle(log, useWaitingLabel());
 
   return (
     <div className="relative flex gap-3" key={log.id}>
@@ -578,6 +589,7 @@ export function WorkflowRuns({
   onRefreshRef,
   onStartRun,
 }: WorkflowRunsProps) {
+  const waitingLabel = useWaitingLabel();
   const [currentWorkflowId] = useAtom(currentWorkflowIdAtom);
   const [selectedExecutionId, setSelectedExecutionId] = useAtom(
     selectedExecutionIdAtom
@@ -914,7 +926,7 @@ export function WorkflowRuns({
                   </span>
                   {execution.status === "waiting" && (
                     <span className="font-medium text-warning text-xs">
-                      Waiting for you
+                      {waitingLabel}
                     </span>
                   )}
                   {singleNodeName && (

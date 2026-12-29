@@ -27,6 +27,7 @@ import {
 import { SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useAgentChat, useStickToEnd } from "@/hooks/use-agent-chat";
+import { useIsReadOnlyMember } from "@/hooks/use-is-read-only-member";
 import { isWorking } from "@/lib/agent/agent-chat-store";
 import { type Autonomy, parseFailure } from "@/lib/agent/agent-shared";
 import { collectSources } from "@/lib/agent/cite";
@@ -75,6 +76,14 @@ const EMPTY_CANVAS_PROMPTS: SuggestedPrompt[] = [
     mode: "fill",
   },
 ];
+
+/** For members, who can't start or change a workflow */
+const READ_ONLY_PROMPTS = PROMPTS.filter(
+  ({ label }) => !label.startsWith("Start")
+);
+const READ_ONLY_CANVAS_PROMPTS = CANVAS_PROMPTS.filter(
+  ({ mode }) => mode === "send"
+);
 
 const ALL_PROMPTS = [...PROMPTS, ...CANVAS_PROMPTS, ...EMPTY_CANVAS_PROMPTS];
 
@@ -263,8 +272,24 @@ export function AgentChatView({
   const hasSteps = useAtomValue(nodesAtom).some(
     ({ data }) => data.type === "action"
   );
-  const canvasPrompts = hasSteps ? CANVAS_PROMPTS : EMPTY_CANVAS_PROMPTS;
-  const prompts = isOnCanvas ? canvasPrompts : PROMPTS;
+  const isReadOnlyMember = useIsReadOnlyMember();
+  const getPrompts = () => {
+    if (isReadOnlyMember) {
+      return isOnCanvas ? READ_ONLY_CANVAS_PROMPTS : READ_ONLY_PROMPTS;
+    }
+    if (!isOnCanvas) {
+      return PROMPTS;
+    }
+    return hasSteps ? CANVAS_PROMPTS : EMPTY_CANVAS_PROMPTS;
+  };
+  const getScope = () => {
+    if (isReadOnlyMember) {
+      return "It looks things up in your group's workflows, runs, projects and tickets.";
+    }
+    return isOnCanvas
+      ? "It can build and change the workflow on this canvas. It also looks things up and starts workflows for you."
+      : "It looks things up in your workflows, runs, projects and tickets, and can build or start a workflow for you.";
+  };
 
   const fill = (prompt: string) => {
     onTextChange(prompt);
@@ -313,12 +338,8 @@ export function AgentChatView({
             inputRef={inputRef}
             onFill={fill}
             onSend={send}
-            prompts={prompts}
-            scope={
-              isOnCanvas
-                ? "It can build and change the workflow on this canvas. It also looks things up and starts workflows for you."
-                : "It looks things up in your workflows, runs, projects and tickets, and can build or start a workflow for you."
-            }
+            prompts={getPrompts()}
+            scope={getScope()}
           />
         )}
         <ol className="space-y-8">
@@ -398,15 +419,17 @@ export function AgentChatView({
           onSend={send}
           onTextChange={onTextChange}
           placeholder={
-            isOnCanvas
+            isOnCanvas && !isReadOnlyMember
               ? "Say what to build or change, or ask"
               : "Ask about your workflows, runs and tickets"
           }
           text={text}
         />
-        <div className="mt-1">
-          <AutonomyPanel autonomy={autonomy} onChange={chat.setAutonomy} />
-        </div>
+        {!isReadOnlyMember && (
+          <div className="mt-1">
+            <AutonomyPanel autonomy={autonomy} onChange={chat.setAutonomy} />
+          </div>
+        )}
       </div>
     </>
   );

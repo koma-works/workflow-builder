@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { useIsReadOnlyMember } from "@/hooks/use-is-read-only-member";
 import type { OverviewWorkflow } from "@/lib/overview-shared";
 import { getRelativeTime } from "@/lib/utils/time";
 import { RunStatus } from "./run-status";
@@ -31,7 +32,7 @@ function WorkflowRow({
 }) {
 
   const router = useRouter();
-  const isOwner = workflow.isOwner; 
+  const canDelete = workflow.isOwner && workflow.canEdit;
 
   const handleDelete = async (e: React.MouseEvent<HTMLButtonElement>): Promise<void> => {
     e.preventDefault();
@@ -74,7 +75,7 @@ function WorkflowRow({
       >
         {getRelativeTime(workflow.updatedAt)}
       </p>
-      {isOwner && (
+      {canDelete && (
         <Button size="icon" variant="ghost" onClick={handleDelete}>
           <Trash2 className="size-4 " />
         </Button>
@@ -92,14 +93,18 @@ export function WorkflowList({
   /** Mark the workflows that are not shared with any group */
   showPrivate: boolean;
 }) {
+  const isReadOnlyMember = useIsReadOnlyMember();
+
   if (workflows.length === 0) {
     return (
       <div className="rounded-lg border border-dashed px-6 py-16 text-center">
         <p className="font-medium">No workflows yet</p>
         <p className="mt-1 mb-6 text-muted-foreground text-sm">
-          Create the first one to see it and its runs here.
+          {isReadOnlyMember
+            ? "Workflows that a group owner or admin adds show up here."
+            : "Create the first one to see it and its runs here."}
         </p>
-        <NewWorkflowButton />
+        {!isReadOnlyMember && <NewWorkflowButton />}
       </div>
     );
   }

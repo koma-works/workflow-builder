@@ -3,7 +3,9 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { CURRENT_WORKFLOW_NAME } from "@/lib/constants";
 import { db } from "@/lib/db";
+import { canCreateWorkflows } from "@/lib/db/groups";
 import { workflows } from "@/lib/db/schema";
+import { READ_ONLY_MESSAGE } from "@/lib/groups-shared";
 import { upgradeNodes } from "@/lib/upgrade-nodes";
 import { generateId } from "@/lib/utils/id";
 
@@ -64,6 +66,10 @@ export async function POST(request: Request) {
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!(await canCreateWorkflows(session.user.id))) {
+      return NextResponse.json({ error: READ_ONLY_MESSAGE }, { status: 403 });
     }
 
     const body = await request.json();

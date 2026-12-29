@@ -3,9 +3,10 @@ import { nanoid } from "nanoid";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { addWorkflowToActiveGroup } from "@/lib/db/groups";
+import { addWorkflowToActiveGroup, canCreateWorkflows } from "@/lib/db/groups";
 import { validateWorkflowIntegrations } from "@/lib/db/integrations";
 import { workflows } from "@/lib/db/schema";
+import { READ_ONLY_MESSAGE } from "@/lib/groups-shared";
 import { generateId } from "@/lib/utils/id";
 
 // Helper function to create a default trigger node
@@ -32,6 +33,10 @@ export async function POST(request: Request) {
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!(await canCreateWorkflows(session.user.id))) {
+      return NextResponse.json({ error: READ_ONLY_MESSAGE }, { status: 403 });
     }
 
     const body = await request.json();

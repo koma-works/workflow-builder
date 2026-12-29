@@ -15,6 +15,7 @@ import { StartWorkflowDialog } from "@/components/projects/start-workflow-dialog
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCanAddWorkflows } from "@/hooks/use-can-add-workflows";
+import { useIsReadOnlyMember } from "@/hooks/use-is-read-only-member";
 import { useLoad } from "@/hooks/use-load";
 import { isActiveRun, useReloadWhileActive } from "@/hooks/use-ticket-runs";
 import { api } from "@/lib/api-client";
@@ -58,6 +59,7 @@ function TicketRow({
   onValidate: () => void;
 }) {
   const { run } = ticket;
+  const isReadOnlyMember = useIsReadOnlyMember();
   const details = [
     ticket.issueType,
     ticket.assignee ?? "Unassigned",
@@ -111,7 +113,7 @@ function TicketRow({
       ) : (
         <span className="text-muted-foreground text-sm">Not started</span>
       )}
-      <Button
+      {!isReadOnlyMember && (<Button
         aria-label={`Validate ${ticket.key}`}
         className="w-fit"
         disabled={isOpening}
@@ -121,7 +123,7 @@ function TicketRow({
       >
         <ClipboardCheck />
         Validate
-      </Button>
+      </Button>)}
     </li>
   );
 }

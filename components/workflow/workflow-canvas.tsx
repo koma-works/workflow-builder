@@ -32,6 +32,7 @@ import {
   isGeneratingAtom,
   isPanelAnimatingAtom,
   isTransitioningFromHomepageAtom,
+  isWorkflowOwnerAtom,
   nodesAtom,
   onEdgesChangeAtom,
   onNodesChangeAtom,
@@ -83,6 +84,8 @@ export function WorkflowCanvas() {
   const [nodes, setNodes] = useAtom(nodesAtom);
   const [edges, setEdges] = useAtom(edgesAtom);
   const [isGenerating] = useAtom(isGeneratingAtom);
+  const canEdit = useAtomValue(isWorkflowOwnerAtom);
+  const isLocked = isGenerating || !canEdit;
   const currentWorkflowId = useAtomValue(currentWorkflowIdAtom);
   const [showMinimap] = useAtom(showMinimapAtom);
   const rightPanelWidth = useAtomValue(rightPanelWidthAtom);
@@ -568,24 +571,25 @@ export function WorkflowCanvas() {
         className="bg-background"
         connectionLineComponent={Connection}
         connectionMode={ConnectionMode.Strict}
+        deleteKeyCode={isLocked ? null : ["Backspace", "Delete"]}
         edges={edges}
         edgeTypes={edgeTypes}
         elementsSelectable={!isGenerating}
         isValidConnection={isValidConnection}
         nodes={nodes}
-        nodesConnectable={!isGenerating}
-        nodesDraggable={!isGenerating}
+        nodesConnectable={!isLocked}
+        nodesDraggable={!isLocked}
         nodeTypes={nodeTypes}
-        onConnect={isGenerating ? undefined : onConnect}
-        onConnectEnd={isGenerating ? undefined : onConnectEnd}
-        onConnectStart={isGenerating ? undefined : onConnectStart}
-        onEdgeContextMenu={isGenerating ? undefined : onEdgeContextMenu}
+        onConnect={isLocked ? undefined : onConnect}
+        onConnectEnd={isLocked ? undefined : onConnectEnd}
+        onConnectStart={isLocked ? undefined : onConnectStart}
+        onEdgeContextMenu={isLocked ? undefined : onEdgeContextMenu}
         onEdgesChange={isGenerating ? undefined : onEdgesChange}
         onNodeClick={isGenerating ? undefined : onNodeClick}
-        onNodeContextMenu={isGenerating ? undefined : onNodeContextMenu}
+        onNodeContextMenu={isLocked ? undefined : onNodeContextMenu}
         onNodesChange={isGenerating ? undefined : onNodesChange}
         onPaneClick={onPaneClick}
-        onPaneContextMenu={isGenerating ? undefined : onPaneContextMenu}
+        onPaneContextMenu={isLocked ? undefined : onPaneContextMenu}
         onSelectionChange={isGenerating ? undefined : onSelectionChange}
       >
         <Panel

@@ -3,8 +3,13 @@ import { nanoid } from "nanoid";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { addWorkflowToActiveGroup, getWorkflowAccess } from "@/lib/db/groups";
+import {
+  addWorkflowToActiveGroup,
+  canCreateWorkflows,
+  getWorkflowAccess,
+} from "@/lib/db/groups";
 import { workflows } from "@/lib/db/schema";
+import { READ_ONLY_MESSAGE } from "@/lib/groups-shared";
 import { generateId } from "@/lib/utils/id";
 
 // Node type for type-safe node manipulation
@@ -93,7 +98,7 @@ export async function POST(
       );
     }
 
-    const access = await getWorkflowAccess(sourceWorkflow, session.user.id);
+    const access = await getWorkflowAccess(sourceWorkflow.id, session.user.id);
 
     // Without owner or group access, the workflow must be public
     if (!access && sourceWorkflow.visibility !== "public") {
@@ -101,6 +106,10 @@ export async function POST(
         { error: "Workflow not found" },
         { status: 404 }
       );
+    }
+
+    if (!(await canCreateWorkflows(session.user.id))) {
+      return NextResponse.json({ error: READ_ONLY_MESSAGE }, { status: 403 });
     }
 
     // Generate new IDs for nodes

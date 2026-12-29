@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { start } from "workflow/api";
+import { denyRun } from "@/lib/api/group-route-helpers";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getWorkflowAccess } from "@/lib/db/groups";
@@ -144,9 +145,9 @@ export async function POST(
       );
     }
 
-    // Owner or a member of a group the workflow is shared with
-    if (!(await getWorkflowAccess(workflow, session.user.id))) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const access = await getWorkflowAccess(workflow.id, session.user.id);
+    if (!access?.canEdit) {
+      return denyRun(access);
     }
 
     // Parse request body
