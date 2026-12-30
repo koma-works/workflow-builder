@@ -104,6 +104,26 @@ return { success: false, error: { message: "Error description" } };
 - **Before using ui-sdk**: Follow the `ui-sdk` skill if it is installed, and read `node_modules/@ui-sdk/react/docs/llms.txt`
 - **To build a new component**: Also search `node_modules/@ui-sdk/react/docs/core.md` by heading, and read `rendering.md` next to it
 
+## Running It Locally (Sandbox)
+Verified in a fresh Ubuntu sandbox with no Postgres and no keys:
+
+1. `pnpm install`. pnpm 12 adds a `packageManagerDependencies` block to `pnpm-lock.yaml`; revert it (`git checkout pnpm-lock.yaml`) unless the change is about dependencies.
+2. Postgres: `sudo apt-get install -y postgresql`, `sudo pg_ctlcluster 18 main start`, then create a user and database (`sudo -u postgres psql -c "create user wb with password 'wb' superuser;" -c "create database workflow owner wb;"`).
+3. Write `.env` (gitignored) with `DATABASE_URL=postgres://wb:wb@localhost:5432/workflow`, `BETTER_AUTH_URL=http://localhost:3000`, `BETTER_AUTH_SECRET=$(openssl rand -base64 32)` and `INTEGRATION_ENCRYPTION_KEY=$(openssl rand -hex 32)`.
+4. `pnpm db:migrate`, then `pnpm dev` in the background. Open http://localhost:3000 and sign up: the first account needs no invite.
+5. To get a workflow without dragging on the canvas, `POST /api/workflows/create` from the signed-in page (for example with `fetch` in the browser) with `name`, `nodes` and `edges` in the shape of `example-workflow.json`. A Manual trigger followed by an HTTP Request step to a public URL runs end to end; check the result in the Runs tab or in the `workflow_executions` and `workflow_execution_logs` tables.
+
+Checks:
+- `pnpm type-check` needs `lib/types/integration.ts`, which `pnpm discover-plugins` generates (`pnpm dev` runs it). Run it first in a fresh checkout.
+- `pnpm test:e2e`: run `npx playwright install chromium` once. It reuses a running `pnpm dev`.
+- `pnpm check` / `pnpm fix` currently fail: `npx ultracite@latest` asks for a Biome install, and the installed ultracite 6.5.1 config is rejected by the latest Biome (`useSortedClasses` is an unknown key). Neither Biome nor a pinned version is in the lockfile.
+
+What can't be tried here:
+- Plugin steps (Jira, GitHub, Slack, Linear and the rest) need a real connection, whose key is entered in the app and stored in the database. A sandbox has no such keys.
+- The AI prompt on the canvas needs `AI_GATEWAY_API_KEY` in the server environment.
+- Social sign-in (GitHub, Google, Vercel) needs OAuth apps; email and password sign-in works.
+- The desktop app (`desktop/`, Tauri, macOS) is a separate pnpm project and needs Rust; it was not built here.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
