@@ -59,7 +59,7 @@ const codingAgentsPlugin: IntegrationPlugin = {
           key: "agentModel",
           label: "Model",
           type: "select",
-          defaultValue: "vercel/auto",
+          defaultValue: "anthropic/claude-sonnet-5.6",
           options: [
             { value: "vercel/auto", label: "Vercel Auto" },
             { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
@@ -182,8 +182,9 @@ const codingAgentsPlugin: IntegrationPlugin = {
           key: "agentModel",
           label: "Model",
           type: "select",
-          defaultValue: "anthropic/claude-sonnet-5.6",
+          defaultValue: "vercel/auto",
           options: [
+            { value: "vercel/auto", label: "Vercel Auto" },
             { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
             { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
             { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },

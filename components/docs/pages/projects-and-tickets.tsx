@@ -92,6 +92,35 @@ export function ProjectsAndTicketsPage() {
         </Bullets>
       </Section>
 
+      <Section title="Write a changelog">
+        <p>
+          Choose <strong>Write changelog</strong> on the page of a Jira project
+          and pick two dates. It joins three things: tickets that were finished,
+          pull requests that were merged, and commits on the main branch. A
+          ticket and its pull requests and commits become one entry when they
+          mention the ticket's key, such as <Code>SHOP-12</Code>.
+        </p>
+        <Bullets>
+          <li>
+            The first time, this adds the workflow{" "}
+            <strong>Write changelog</strong>. It needs a Jira, a Bitbucket and
+            an AI Gateway connection. The changelog is in the{" "}
+            <strong>Runs</strong> tab of the workflow, where you can copy or
+            download it.
+          </li>
+          <li>
+            It is written for people who use the software. For a technical one,
+            change <strong>Written for</strong> in its WriteChangelog step.
+          </li>
+          <li>
+            Changes that were left out are listed below the changelog, so check
+            them before you publish it. Nothing is published for you. To send it
+            somewhere, add a step such as Create Page after it.
+          </li>
+          <li>Repositories on GitHub are not included yet.</li>
+        </Bullets>
+      </Section>
+
       <Section title="From ticket to pull request">
         <p>
           Owners and admins of the group see the Validate and Start buttons.

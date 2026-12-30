@@ -191,12 +191,12 @@ export const auth = betterAuth({
     // get-session response
     customSession(async ({ user, session }) => {
       const rows = await listGroupsForUser(user.id);
-      const groups: SessionGroup[] = rows.map((g) => ({
+      const groups: SessionGroup[] = rows.map((g: any) => ({
         id: g.id,
         name: g.name,
         role: g.role,
         logoUrl: g.hasLogo ? groupLogoUrl(g.id, g.updatedAt) : null,
-      }));
+      })) as SessionGroup[];
       const activeGroupId = await resolveActiveGroupId(
         user.id,
         groups.map((g) => g.id)

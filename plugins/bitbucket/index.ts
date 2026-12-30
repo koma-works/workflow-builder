@@ -66,7 +66,7 @@ const bitbucketPlugin: IntegrationPlugin = {
         {
           field: "repositories",
           description:
-            "Array of repository objects (name, fullName, repositoryUrl, baseBranch)",
+            "Array of repository objects (name, fullName, repositoryUrl, baseBranch, updatedOn)",
         },
         { field: "count", description: "Number of repositories returned" },
       ],
@@ -83,6 +83,20 @@ const bitbucketPlugin: IntegrationPlugin = {
           label: "Name Contains",
           type: "template-input",
           placeholder: "api or {{NodeName.name}}",
+        },
+        {
+          key: "since",
+          label: "Updated From",
+          type: "template-input",
+          placeholder: "A date in UTC, such as 2026-01-01",
+          example: "2026-01-01",
+        },
+        {
+          key: "until",
+          label: "Updated To",
+          type: "template-input",
+          placeholder: "A date, which is included. Leave empty for today",
+          example: "2026-01-31",
         },
         {
           key: "pageLen",
@@ -160,6 +174,11 @@ const bitbucketPlugin: IntegrationPlugin = {
           field: "failedRepositories",
           description: "Repositories that could not be read, with the reason",
         },
+        {
+          field: "limitedRepositories",
+          description:
+            "Repositories that have more results between the dates than were returned",
+        },
       ],
       configFields: [
         {
@@ -183,6 +202,30 @@ const bitbucketPlugin: IntegrationPlugin = {
           type: "template-input",
           placeholder: "Defaults to all branches",
           example: "main",
+        },
+        {
+          key: "emptyBranch",
+          label: "Without a Base Branch",
+          type: "select",
+          defaultValue: "all",
+          options: [
+            { value: "all", label: "All branches" },
+            { value: "main", label: "The main branch of each repository" },
+          ],
+        },
+        {
+          key: "since",
+          label: "Updated From",
+          type: "template-input",
+          placeholder: "The commit date in UTC, such as 2026-01-01",
+          example: "2026-01-01",
+        },
+        {
+          key: "until",
+          label: "Updated To",
+          type: "template-input",
+          placeholder: "A date, which is included. Leave empty for today",
+          example: "2026-01-31",
         },
         {
           key: "pageLen",
@@ -256,6 +299,11 @@ const bitbucketPlugin: IntegrationPlugin = {
           field: "failedRepositories",
           description: "Repositories that could not be read, with the reason",
         },
+        {
+          field: "limitedRepositories",
+          description:
+            "Repositories that have more results between the dates than were returned",
+        },
       ],
       configFields: [
         {
@@ -285,6 +333,20 @@ const bitbucketPlugin: IntegrationPlugin = {
             { value: "SUPERSEDED", label: "Superseded" },
             { value: "ALL", label: "All" },
           ],
+        },
+        {
+          key: "since",
+          label: "From",
+          type: "template-input",
+          placeholder: "The day it was merged or declined, such as 2026-01-01",
+          example: "2026-01-01",
+        },
+        {
+          key: "until",
+          label: "To",
+          type: "template-input",
+          placeholder: "A date, which is included. Leave empty for today",
+          example: "2026-01-31",
         },
         {
           key: "pageLen",

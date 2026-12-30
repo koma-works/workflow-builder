@@ -52,7 +52,7 @@ export async function GET(
 
     // First, try to find the workflow
     const workflow = await db.query.workflows.findFirst({
-      where: eq(workflows.id, workflowId as string),
+      where: eq(workflows.id as any, workflowId) as any,
     });
 
     if (!workflow) {
@@ -197,7 +197,7 @@ export async function PATCH(
     const [updatedWorkflow] = await db
       .update(workflows)
       .set(updateData)
-      .where(eq(workflows.id, workflowId))
+      .where(eq(workflows.id as any, workflowId) as any)
       .returning();
 
     if (!updatedWorkflow) {
@@ -240,19 +240,19 @@ export async function DELETE(
     }
     const groups = await db.query.groupMembers.findFirst({
       where: and(
-        eq(groupMembers.groupId, session.activeGroupId as string),
-        eq(groupMembers.userId, session.user.id),
-        eq(groupMembers.role, "owner")
-      ),
+        eq(groupMembers.groupId as any, session.activeGroupId as string),
+        eq(groupMembers.userId as any, session.user.id),
+        eq(groupMembers.role as any, "owner")
+      ) as any,
     });
    
     if (!groups) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const workflowGroup = await db.query.workflowGroups.findFirst({
-      where: and(eq(workflowGroups.workflowId, workflowId),
-        eq(workflowGroups.groupId, groups.groupId)
-      ),
+      where: and(eq(workflowGroups.workflowId as any, workflowId) as any,
+        eq(workflowGroups.groupId as any, groups.groupId as any) as any
+      ) as any,
     });
     if (!workflowGroup) {
       return NextResponse.json({ error: "Workflow not found" }, { status: 404 });
@@ -261,8 +261,8 @@ export async function DELETE(
     // Verify ownership (only the owner can delete)
     const existingWorkflow = await db.query.workflows.findFirst({
       where: and(
-        eq(workflows.id, workflowId)
-      ),
+        eq(workflows.id as any, workflowId) as any
+      ) as any,
     });
 
     if (!existingWorkflow) {
@@ -272,7 +272,7 @@ export async function DELETE(
       );
     }
 
-    await db.delete(workflows).where(eq(workflows.id, workflowId));
+    await db.delete(workflows).where(eq(workflows.id as any, workflowId) as any);
 
     return NextResponse.json({ success: true });
   } catch (error) {

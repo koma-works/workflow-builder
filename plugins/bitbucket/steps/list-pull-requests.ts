@@ -21,10 +21,12 @@ type ListPullRequestsResult =
           commentCount?: number;
           createdOn: string;
           updatedOn: string;
+          closedOn?: string;
           url: string;
         }>;
         count: number;
         failedRepositories: Array<{ repository: string; message: string }>;
+        limitedRepositories: string[];
       };
     }
   | { success: false; error: { message: string } };
@@ -33,6 +35,8 @@ export type ListPullRequestsCoreInput = {
   workspace?: string;
   repositoryUrl: string;
   state?: string;
+  since?: string;
+  until?: string;
   pageLen?: number | string;
 };
 
@@ -56,6 +60,7 @@ async function stepHandler(
     comment_count?: number;
     created_on: string;
     updated_on: string;
+    closed_on?: string | null;
     links: { html: { href: string } };
   };
 
@@ -71,6 +76,7 @@ async function stepHandler(
     commentCount?: number;
     createdOn: string;
     updatedOn: string;
+    closedOn?: string;
     url: string;
   };
 
@@ -151,6 +157,26 @@ async function stepHandler(
     };
   }
 
+  // A day without a time counts as a whole day, in UTC
+  const readTime = (value: string | undefined, dayTime: string): number => {
+    const text = String(value ?? "").trim();
+    return Date.parse(
+      /^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T${dayTime}Z` : text
+    );
+  };
+  const since = input.since?.trim()
+    ? readTime(input.since, "00:00:00.000")
+    : Number.NEGATIVE_INFINITY;
+  const until = input.until?.trim()
+    ? readTime(input.until, "23:59:59.999")
+    : Number.POSITIVE_INFINITY;
+  if (Number.isNaN(since) || Number.isNaN(until)) {
+    return {
+      success: false,
+      error: { message: "From and To must be dates, such as 2026-01-31" },
+    };
+  }
+
   const authorization = credentials.BITBUCKET_EMAIL
     ? `Basic ${btoa(`${credentials.BITBUCKET_EMAIL}:${token}`)}`
     : `Bearer ${token}`;
@@ -164,11 +190,30 @@ async function stepHandler(
 
   try {
     const params = new URLSearchParams();
-    params.set("pagelen", String(Number(input.pageLen) || 25));
-    if (input.state && input.state !== "ALL") {
-      params.set("state", input.state);
-    } else if (input.state === "ALL") {
-      for (const state of ["OPEN", "MERGED", "DECLINED", "SUPERSEDED"]) {
+    const limit = Number(input.pageLen) || 25;
+    // With dates, one more is read to know whether the limit left any out
+    const hasRange = Number.isFinite(since) || Number.isFinite(until);
+    // Bitbucket returns at most 50 pull requests per page
+    params.set("pagelen", String(hasRange ? 50 : Math.min(limit, 50)));
+    // Not returned by default
+    params.set("fields", "+values.closed_on");
+    const states =
+      input.state === "ALL"
+        ? ["OPEN", "MERGED", "DECLINED", "SUPERSEDED"]
+        : [input.state || "OPEN"];
+    if (hasRange) {
+      // Bitbucket ignores the state parameter when there is a query. It can't
+      // filter by closing date, but nothing is updated before it is closed.
+      const query = [
+        `(${states.map((state) => `state = "${state}"`).join(" OR ")})`,
+      ];
+      if (Number.isFinite(since)) {
+        query.push(`updated_on >= ${new Date(since).toISOString()}`);
+      }
+      params.set("q", query.join(" AND "));
+      params.set("sort", "-updated_on");
+    } else {
+      for (const state of states) {
         params.append("state", state);
       }
     }
@@ -178,6 +223,7 @@ async function stepHandler(
     ): Promise<{
       repository: string;
       items: PullRequest[];
+      isLimited?: boolean;
       error?: string;
     }> => {
       if (repository.includes("://")) {
@@ -188,38 +234,55 @@ async function stepHandler(
         };
       }
       try {
-        const response = await fetch(
-          `https://api.bitbucket.org/2.0/repositories/${repository.split("/").map(encodeURIComponent).join("/")}/pullrequests?${params.toString()}`,
-          {
+        const items: PullRequest[] = [];
+        let next: string | undefined =
+          `https://api.bitbucket.org/2.0/repositories/${repository.split("/").map(encodeURIComponent).join("/")}/pullrequests?${params.toString()}`;
+        while (next && items.length < limit + (hasRange ? 1 : 0)) {
+          const response = await fetch(next, {
             method: "GET",
             headers: {
               Accept: "application/json",
               Authorization: authorization,
             },
+          });
+          if (!response.ok) {
+            return { repository, items: [], error: await readError(response) };
           }
-        );
-        if (!response.ok) {
-          return { repository, items: [], error: await readError(response) };
-        }
 
-        const body = (await response.json()) as {
-          values: BitbucketPullRequest[];
-        };
-        const items = body.values.map((pr) => ({
+          const body = (await response.json()) as {
+            values: BitbucketPullRequest[];
+            next?: string;
+          };
+          for (const pr of body.values) {
+            const time = Date.parse(pr.closed_on ?? pr.updated_on);
+            if (time >= since && time <= until) {
+              items.push({
+                repository,
+                id: pr.id,
+                title: pr.title,
+                description: pr.description,
+                state: pr.state,
+                author: pr.author?.display_name,
+                sourceBranch: pr.source.branch.name,
+                destinationBranch: pr.destination.branch.name,
+                commentCount: pr.comment_count,
+                createdOn: pr.created_on,
+                updatedOn: pr.updated_on,
+                closedOn: pr.closed_on ?? undefined,
+                url: pr.links.html.href,
+              });
+            }
+          }
+          // Only ever send the token to Bitbucket
+          next = body.next?.startsWith("https://api.bitbucket.org/")
+            ? body.next
+            : undefined;
+        }
+        return {
           repository,
-          id: pr.id,
-          title: pr.title,
-          description: pr.description,
-          state: pr.state,
-          author: pr.author?.display_name,
-          sourceBranch: pr.source.branch.name,
-          destinationBranch: pr.destination.branch.name,
-          commentCount: pr.comment_count,
-          createdOn: pr.created_on,
-          updatedOn: pr.updated_on,
-          url: pr.links.html.href,
-        }));
-        return { repository, items };
+          items: items.slice(0, limit),
+          isLimited: hasRange && items.length > limit,
+        };
       } catch (error) {
         return { repository, items: [], error: getErrorMessage(error) };
       }
@@ -232,6 +295,10 @@ async function stepHandler(
         ? [{ repository: result.repository, message: result.error }]
         : []
     );
+
+    const limitedRepositories = results
+      .filter((result) => result.isLimited)
+      .map((result) => result.repository);
 
     // Report on the repositories that could be read, unless none could
     if (failedRepositories.length === repositories.length) {
@@ -254,6 +321,7 @@ async function stepHandler(
         pullRequests,
         count: pullRequests.length,
         failedRepositories,
+        limitedRepositories,
       },
     };
   } catch (error) {

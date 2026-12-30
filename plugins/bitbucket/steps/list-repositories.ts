@@ -30,6 +30,8 @@ type ListRepositoriesResult =
 export type ListRepositoriesCoreInput = {
   workspace?: string;
   query?: string;
+  since?: string;
+  until?: string;
   pageLen?: number | string;
 };
 
@@ -76,6 +78,29 @@ async function stepHandler(
     };
   }
 
+  // A day without a time counts as a whole day, in UTC
+  const readTime = (value: string | undefined, dayTime: string): number => {
+    const text = String(value ?? "").trim();
+    return Date.parse(
+      /^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T${dayTime}Z` : text
+    );
+  };
+  const since = input.since?.trim()
+    ? readTime(input.since, "00:00:00.000")
+    : undefined;
+  const until = input.until?.trim()
+    ? readTime(input.until, "23:59:59.999")
+    : undefined;
+  if (Number.isNaN(since) || Number.isNaN(until)) {
+    return {
+      success: false,
+      error: {
+        message:
+          "Updated From and Updated To must be dates, such as 2026-01-31",
+      },
+    };
+  }
+
   const authorization = credentials.BITBUCKET_EMAIL
     ? `Basic ${btoa(`${credentials.BITBUCKET_EMAIL}:${token}`)}`
     : `Bearer ${token}`;
@@ -84,8 +109,18 @@ async function stepHandler(
     const params = new URLSearchParams();
     params.set("pagelen", String(Number(input.pageLen) || 25));
     params.set("sort", "-updated_on");
+    const filters: string[] = [];
     if (input.query) {
-      params.set("q", `name ~ "${input.query.replaceAll('"', "")}"`);
+      filters.push(`name ~ "${input.query.replaceAll('"', "")}"`);
+    }
+    if (since !== undefined) {
+      filters.push(`updated_on >= ${new Date(since).toISOString()}`);
+    }
+    if (until !== undefined) {
+      filters.push(`updated_on <= ${new Date(until).toISOString()}`);
+    }
+    if (filters.length > 0) {
+      params.set("q", filters.join(" AND "));
     }
 
     const response = await fetch(

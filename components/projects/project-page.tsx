@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Pencil, Play, Trash2 } from "lucide-react";
+import { ExternalLink, Pencil, Play, ScrollText, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { useLoad } from "@/hooks/use-load";
 import { api } from "@/lib/api-client";
 import { isCustomProject, type Project } from "@/lib/projects-shared";
 import { getErrorMessage } from "@/lib/utils";
+import { ChangelogDialog } from "./changelog-dialog";
 import { CustomProjectDialog } from "./custom-project-dialog";
 import { LoadState } from "./load-state";
 import { PullRequestList } from "./pull-request-list";
@@ -87,6 +88,7 @@ export function ProjectPage({
   assignee: string | null;
 }) {
   const [isStarting, setIsStarting] = useState(false);
+  const [isWritingChangelog, setIsWritingChangelog] = useState(false);
   const isReadOnlyMember = useIsReadOnlyMember();
   const { data, error, isLoading, reload } = useLoad(
     `${connection}/${projectKey}?statuses=${statuses?.join(",")}&assignee=${assignee}`,
@@ -125,8 +127,16 @@ export function ProjectPage({
         </div>
         {!isReadOnlyMember && (
           <div className="flex flex-wrap gap-2">
-            {isCustomProject(project) && (
+            {isCustomProject(project) ? (
               <CustomProjectActions onRenamed={reload} project={project} />
+            ) : (
+              <Button
+                onClick={() => setIsWritingChangelog(true)}
+                variant="outline"
+              >
+                <ScrollText />
+                Write changelog
+              </Button>
             )}
             <Button onClick={() => setIsStarting(true)}>
               <Play />
@@ -169,6 +179,13 @@ export function ProjectPage({
           repositories={repositories}
         />
       </div>
+      {isWritingChangelog && (
+        <ChangelogDialog
+          onClose={() => setIsWritingChangelog(false)}
+          project={project}
+          repositories={repositories}
+        />
+      )}
       {isStarting && (
         <StartWorkflowDialog
           onClose={() => setIsStarting(false)}

@@ -3,6 +3,7 @@
  * each time they change and removes those that lost it, the other validates one ticket when it is started.
  * For projects: one that reads a repository when it is linked.
  * For diagrams: one that draws the architecture of a repository.
+ * For releases: one that writes a project's changelog.
  */
 import { findActionById } from "@/plugins";
 import type { WorkflowData } from "./api-client";
@@ -252,6 +253,87 @@ const DRAW_ARCHITECTURE: ExampleWorkflow = {
   edges: [edge("webhook", "draw"), edge("draw", "save")],
 };
 
+const CHANGELOG_SINCE = "{{@webhook:ReleasePeriod.since}}";
+const CHANGELOG_UNTIL = "{{@webhook:ReleasePeriod.until}}";
+const CHANGELOG_REPOSITORIES = "{{@webhook:ReleasePeriod.repositories}}";
+
+// The steps are in a row, because a step doesn't wait for several branches
+const WRITE_CHANGELOG: ExampleWorkflow = {
+  name: "Write changelog",
+  description:
+    "Writes the changelog of a project from the Jira tickets that were finished, the Bitbucket pull requests that were merged and the commits between two dates (since and until, such as 2026-01-31, both included).",
+  nodes: [
+    webhook(
+      ["project_key", "repositories", "since", "until", "version"],
+      "ReleasePeriod"
+    ),
+    node(
+      "tickets",
+      "FinishedTickets",
+      { x: 300, y: 0 },
+      {
+        actionType: "jira/search-jira-issues",
+        jql: `project = "{{@webhook:ReleasePeriod.project_key}}" AND statusCategory = Done AND statusCategoryChangedDate >= "${CHANGELOG_SINCE}" AND statusCategoryChangedDate <= "${CHANGELOG_UNTIL} 23:59" ORDER BY statusCategoryChangedDate DESC`,
+        maxResults: "500",
+      }
+    ),
+    node(
+      "pull-requests",
+      "MergedPullRequests",
+      { x: 600, y: 0 },
+      {
+        actionType: "bitbucket/list-pull-requests",
+        repositoryUrl: CHANGELOG_REPOSITORIES,
+        state: "MERGED",
+        since: CHANGELOG_SINCE,
+        until: CHANGELOG_UNTIL,
+        pageLen: "300",
+      }
+    ),
+    node(
+      "commits",
+      "Commits",
+      { x: 900, y: 0 },
+      {
+        actionType: "bitbucket/list-commits",
+        repositoryUrl: CHANGELOG_REPOSITORIES,
+        emptyBranch: "main",
+        since: CHANGELOG_SINCE,
+        until: CHANGELOG_UNTIL,
+        pageLen: "500",
+      }
+    ),
+    node(
+      "write",
+      "WriteChangelog",
+      { x: 1200, y: 0 },
+      {
+        actionType: "ai-gateway/write-changelog",
+        tickets: "{{@tickets:FinishedTickets.issues}}",
+        pullRequests: "{{@pull-requests:MergedPullRequests.pullRequests}}",
+        commits: "{{@commits:Commits.commits}}",
+        version: "{{@webhook:ReleasePeriod.version}}",
+        since: CHANGELOG_SINCE,
+        until: CHANGELOG_UNTIL,
+        audience: "users",
+        changelogModel: "anthropic/claude-sonnet-5.6",
+        gaps: [
+          "{{@pull-requests:MergedPullRequests.failedRepositories}}",
+          "{{@pull-requests:MergedPullRequests.limitedRepositories}}",
+          "{{@commits:Commits.failedRepositories}}",
+          "{{@commits:Commits.limitedRepositories}}",
+        ].join("\n"),
+      }
+    ),
+  ],
+  edges: [
+    edge("webhook", "tickets"),
+    edge("tickets", "pull-requests"),
+    edge("pull-requests", "commits"),
+    edge("commits", "write"),
+  ],
+};
+
 /**
  * Chooses the connection of each step that needs one, when there is exactly
  * one of that type. The user chooses the others in the editor.
@@ -317,6 +399,20 @@ export function getArchitectureExample(
   return withConnections(
     DRAW_ARCHITECTURE,
     forGroup(connections, activeGroupId)
+  );
+}
+
+/** Reads the tickets with the connection that the project was opened with */
+export function getChangelogExample(
+  connections: Connection[],
+  activeGroupId: string | null | undefined,
+  jiraConnectionId: string
+) {
+  return withConnections(
+    WRITE_CHANGELOG,
+    forGroup(connections, activeGroupId).filter(
+      ({ id, type }) => type !== "jira" || id === jiraConnectionId
+    )
   );
 }
 

@@ -1,11 +1,12 @@
 import type { IntegrationPlugin } from "../registry";
 import { registerIntegration } from "../registry";
+import { ChangelogResult, CommitReportResult } from "./components/changelog-result";
 import { AiGatewayIcon } from "./icon";
 
 const aiGatewayPlugin: IntegrationPlugin = {
   type: "ai-gateway",
   label: "AI Gateway",
-  description: "Generate text and images with AI models",
+  description: "Generate text, images, changelogs and reports with AI models",
 
   icon: AiGatewayIcon,
 
@@ -210,6 +211,247 @@ const aiGatewayPlugin: IntegrationPlugin = {
           rows: 4,
           example: "A serene mountain landscape at sunset",
           required: true,
+        },
+      ],
+    },
+    {
+      slug: "write-changelog",
+      label: "Write Changelog",
+      description:
+        "Write a Markdown changelog from finished tickets, merged pull requests and commits. Matches them by ticket key, so each change is listed once",
+      category: "AI Gateway",
+      stepFunction: "writeChangelogStep",
+      stepImportPath: "write-changelog",
+      outputFields: [
+        { field: "document", description: "The changelog, as Markdown" },
+        { field: "version", description: "Version from the settings" },
+        { field: "changeCount", description: "Number of changes that were read" },
+        { field: "entryCount", description: "Number of entries in the changelog" },
+        {
+          field: "leftOut",
+          description: "Changes that no entry is about (title, url)",
+        },
+        {
+          field: "warnings",
+          description: "What could not be read, from the Gaps setting",
+        },
+        { field: "model", description: "Model that wrote the changelog" },
+      ],
+      outputConfig: { type: "component", component: ChangelogResult },
+      configFields: [
+        {
+          key: "tickets",
+          label: "Tickets",
+          type: "template-input",
+          placeholder: "The issues of a Search Issues step",
+          example: "{{SearchIssues.issues}}",
+        },
+        {
+          key: "pullRequests",
+          label: "Pull Requests",
+          type: "template-input",
+          placeholder: "The pullRequests of a List Pull Requests step",
+          example: "{{ListPullRequests.pullRequests}}",
+        },
+        {
+          key: "commits",
+          label: "Commits",
+          type: "template-input",
+          placeholder: "The commits of a List Commits step",
+          example: "{{ListCommits.commits}}",
+        },
+        {
+          key: "version",
+          label: "Version",
+          type: "template-input",
+          placeholder: "Optional, shown in the heading",
+          example: "1.4.0",
+        },
+        {
+          key: "since",
+          label: "From",
+          type: "template-input",
+          placeholder: "Only for the heading. The lists decide what is included",
+          example: "2026-01-01",
+        },
+        {
+          key: "until",
+          label: "To",
+          type: "template-input",
+          placeholder: "Only for the heading",
+          example: "2026-01-31",
+        },
+        {
+          key: "audience",
+          label: "Written for",
+          type: "select",
+          defaultValue: "users",
+          options: [
+            { value: "users", label: "People who use the software" },
+            { value: "developers", label: "Developers" },
+          ],
+        },
+        {
+          key: "changelogModel",
+          label: "Model",
+          type: "select",
+          defaultValue: "anthropic/claude-sonnet-5.6",
+          options: [
+            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
+            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
+            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
+          ],
+        },
+        {
+          type: "group",
+          label: "Options",
+          fields: [
+            {
+              key: "changelogLinks",
+              label: "Links to tickets, pull requests and commits",
+              type: "select",
+              defaultValue: "yes",
+              options: [
+                { value: "yes", label: "After each entry" },
+                { value: "no", label: "None" },
+              ],
+            },
+            {
+              key: "changelogLanguage",
+              label: "Language",
+              type: "template-input",
+              placeholder: "English",
+              example: "English",
+            },
+            {
+              key: "changelogInstructions",
+              label: "Extra Instructions",
+              type: "template-textarea",
+              placeholder: "Such as: leave out changes to the admin area",
+              rows: 3,
+            },
+            {
+              key: "gaps",
+              label: "Gaps",
+              type: "template-textarea",
+              placeholder:
+                "failedRepositories and limitedRepositories of the steps before, one per line. Shown as warnings, not in the changelog",
+              rows: 3,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      slug: "write-commit-report",
+      label: "Write Commit Report",
+      description:
+        "Write a readable Markdown report of the work in a list of commits, grouped by repository. Send its document with a later step, such as Google Chat",
+      category: "AI Gateway",
+      stepFunction: "writeCommitReportStep",
+      stepImportPath: "write-commit-report",
+      outputFields: [
+        { field: "document", description: "The report, as Markdown" },
+        { field: "period", description: "First and last commit date, in UTC" },
+        { field: "commitCount", description: "Number of commits that were read" },
+        { field: "repositoryCount", description: "Number of repositories" },
+        {
+          field: "leftOut",
+          description: "Commits that the report doesn't mention (title, url)",
+        },
+        {
+          field: "warnings",
+          description: "Repositories that could not be read completely",
+        },
+        { field: "model", description: "Model that wrote the report" },
+      ],
+      outputConfig: { type: "component", component: CommitReportResult },
+      configFields: [
+        {
+          key: "commits",
+          label: "Commits",
+          type: "template-input",
+          placeholder: "The whole output of a List Commits step",
+          example: "{{ListCommits}}",
+          required: true,
+        },
+        {
+          key: "reportTitle",
+          label: "Title",
+          type: "template-input",
+          placeholder: "Commit report, with the dates of the commits",
+          example: "Work done this week",
+        },
+        {
+          key: "reportAudience",
+          label: "Written for",
+          type: "select",
+          defaultValue: "everyone",
+          options: [
+            { value: "everyone", label: "Everyone, in plain words" },
+            { value: "developers", label: "Developers" },
+          ],
+        },
+        {
+          key: "reportLength",
+          label: "Length",
+          type: "select",
+          defaultValue: "short",
+          options: [
+            { value: "short", label: "Short, for a chat message" },
+            { value: "detailed", label: "Detailed" },
+          ],
+        },
+        {
+          key: "reportModel",
+          label: "Model",
+          type: "select",
+          defaultValue: "anthropic/claude-sonnet-5.6",
+          options: [
+            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
+            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
+            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
+          ],
+        },
+        {
+          type: "group",
+          label: "Options",
+          fields: [
+            {
+              key: "reportLinks",
+              label: "Links to commits",
+              type: "select",
+              defaultValue: "yes",
+              options: [
+                { value: "yes", label: "After each entry" },
+                { value: "no", label: "None" },
+              ],
+            },
+            {
+              key: "reportAuthors",
+              label: "Authors",
+              type: "select",
+              defaultValue: "no",
+              options: [
+                { value: "no", label: "Not shown" },
+                { value: "yes", label: "Below each repository" },
+              ],
+            },
+            {
+              key: "reportLanguage",
+              label: "Language",
+              type: "template-input",
+              placeholder: "English. The headings are always in English",
+              example: "English",
+            },
+            {
+              key: "reportInstructions",
+              label: "Extra Instructions",
+              type: "template-textarea",
+              placeholder: "Such as: leave out test changes",
+              rows: 3,
+            },
+          ],
         },
       ],
     },

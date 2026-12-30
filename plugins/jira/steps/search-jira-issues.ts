@@ -16,6 +16,7 @@ type SearchJiraIssuesResult =
           description: string;
           status?: string;
           statusCategory?: string;
+          resolution?: string;
           issueType?: string;
           priority?: string;
           assignee?: string;
@@ -63,6 +64,7 @@ async function stepHandler(
       summary?: string;
       description?: AdfNode | null;
       status?: { name?: string; statusCategory?: { name?: string } };
+      resolution?: { name?: string } | null;
       issuetype?: { name?: string };
       priority?: { name?: string } | null;
       assignee?: { accountId?: string; displayName?: string } | null;
@@ -82,6 +84,7 @@ async function stepHandler(
     description: string;
     status?: string;
     statusCategory?: string;
+    resolution?: string;
     issueType?: string;
     priority?: string;
     assignee?: string;
@@ -166,6 +169,7 @@ async function stepHandler(
       description: adfToText(fields.description).trim(),
       status: fields.status?.name,
       statusCategory: fields.status?.statusCategory?.name,
+      resolution: fields.resolution?.name,
       issueType: fields.issuetype?.name,
       priority: fields.priority?.name,
       assignee: fields.assignee?.displayName,
@@ -193,6 +197,7 @@ async function stepHandler(
         "summary",
         "description",
         "status",
+        "resolution",
         "issuetype",
         "priority",
         "assignee",

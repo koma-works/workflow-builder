@@ -505,10 +505,10 @@ export const customProjects = pgTable(
   (table) => [
     uniqueIndex("custom_projects_group_idx")
       .on(table.groupId, table.key)
-      .where(sql`${table.groupId} is not null`),
+      .where(sql`${table.groupId} is not null` as any),
     uniqueIndex("custom_projects_user_idx")
       .on(table.userId, table.key)
-      .where(sql`${table.groupId} is null`),
+      .where(sql`${table.groupId} is null` as any),
   ]
 );
 
@@ -594,7 +594,7 @@ export const projectRepositories = pgTable(
         table.provider,
         table.fullName
       )
-      .where(sql`${table.groupId} is not null`),
+      .where(sql`${table.groupId} is not null` as any),
     uniqueIndex("project_repositories_user_idx")
       .on(
         table.userId,
@@ -603,7 +603,7 @@ export const projectRepositories = pgTable(
         table.provider,
         table.fullName
       )
-      .where(sql`${table.groupId} is null`),
+      .where(sql`${table.groupId} is null` as any),
   ]
 );
 
@@ -644,7 +644,7 @@ export const repositoryFiles = pgTable(
         table.kind,
         table.name
       )
-      .where(sql`${table.groupId} is not null`),
+      .where(sql`${table.groupId} is not null` as any),
     uniqueIndex("repository_files_user_idx")
       .on(
         table.userId,
@@ -653,7 +653,7 @@ export const repositoryFiles = pgTable(
         table.kind,
         table.name
       )
-      .where(sql`${table.groupId} is null`),
+      .where(sql`${table.groupId} is null` as any),
   ]
 );
 

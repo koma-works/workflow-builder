@@ -88,6 +88,15 @@ export function drawsRepository(nodes: WorkflowNode[]): boolean {
   );
 }
 
+/** Whether the workflow writes a changelog for a project */
+export function writesChangelog(nodes: WorkflowNode[]): boolean {
+  return (
+    hasWebhookTrigger(nodes) &&
+    hasAction(nodes, "ai-gateway/write-changelog") &&
+    !needsTicket(nodes)
+  );
+}
+
 /**
  * Whether the workflow has Jira steps and no ticket_source field to skip them
  * by, so it likely fails for a custom ticket

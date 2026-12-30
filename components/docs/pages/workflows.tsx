@@ -182,6 +182,26 @@ export function WorkflowsPage() {
         />
       </Section>
 
+      <Section title="Report on the latest commits">
+        <p>
+          Put <strong>Write Commit Report</strong> after a List Commits step to
+          get a readable report of the work, grouped by repository. In its
+          Commits field, pick the List Commits step itself with <Code>@</Code>.
+          To send the report, use its <Code>document</Code> in a later step such
+          as Google Chat's Send Message.
+        </p>
+        <Bullets>
+          <li>
+            If it says that it is not complete, raise{" "}
+            <strong>Results per repository</strong> in List Commits.
+          </li>
+          <li>
+            Choose who it is written for, its length and whether authors are
+            named in the step's settings.
+          </li>
+        </Bullets>
+      </Section>
+
       <Section title="Draw the architecture of a repository">
         <p>
           Choose <strong>From a repository</strong> on the{" "}
