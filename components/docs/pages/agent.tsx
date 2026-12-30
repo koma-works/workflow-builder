@@ -31,6 +31,35 @@ export function AgentPage() {
         </p>
       </Section>
 
+      <Section title="Set up a project in the chat">
+        <p>
+          Ask it to <strong>set up a new project</strong>, or to go on with one
+          that exists. It goes through 5 steps: the project, its repository, the
+          workflows you want to use, the connections those need, such as a
+          Google Chat webhook, and notes for the coding agents.
+        </p>
+        <Bullets>
+          <li>
+            Each step is a card. Nothing is saved until you choose its button,
+            and you can skip any of them.
+          </li>
+          <li>
+            Everything is saved in this app. Nothing is created or changed in
+            Jira.
+          </li>
+          <li>
+            Keys and webhook addresses go into the connection form and are saved
+            encrypted. Don't paste them in the chat.
+          </li>
+          <li>
+            Notes are saved with the repository, under{" "}
+            <strong>Files and skills</strong>. You can read or remove them
+            there.
+          </li>
+          <li>In a group, this needs an owner or admin.</li>
+        </Bullets>
+      </Section>
+
       <Section title="What it may do on its own">
         <p>
           The setting below the message box decides this. Each person sets it

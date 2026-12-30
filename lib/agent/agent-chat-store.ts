@@ -24,6 +24,7 @@ import {
 import type { CanvasChange } from "./canvas-changes";
 import type { CanvasEditor } from "./canvas-editor";
 import { isClientToolPart } from "./client-tools";
+import type { OnboardingOutput, OnboardingToolName } from "./onboarding";
 import { applyInputEdits } from "./start-request";
 
 const CONTINUE_PROMPT = "Continue";
@@ -148,7 +149,7 @@ export function isWorking(status: ChatStatus): boolean {
   return status === "submitted" || status === "streaming";
 }
 
-/** The agent asked for a yes, to a plan or to workflows it wants to start */
+/** The agent asked for a yes, or showed a card of the project setup */
 export function isWaitingForPerson(messages: AgentMessage[]): boolean {
   return (
     messages
@@ -407,6 +408,32 @@ export class AgentChat extends AbstractChat<AgentMessage> {
         ? { status: "approved", steps }
         : { status: "declined", reason: "The person will do it themselves" },
     });
+    this.save();
+  };
+
+  /**
+   * Answers a card of the project setup. Does nothing when the card was closed
+   * while it saved, because the agent already went on without it.
+   */
+  answerCard = <Name extends OnboardingToolName>(
+    tool: Name,
+    toolCallId: string,
+    output: OnboardingOutput<Name> | { status: "declined"; reason: string }
+  ) => {
+    const isOpen = this.messages
+      .at(-1)
+      ?.parts.some(
+        (part) =>
+          isOpenClientCall(part) &&
+          "toolCallId" in part &&
+          part.toolCallId === toolCallId
+      );
+    if (!isOpen) {
+      return;
+    }
+    this.addToolOutput({ tool, toolCallId, output } as Parameters<
+      typeof this.addToolOutput
+    >[0]);
     this.save();
   };
 

@@ -7,7 +7,7 @@ import {
 } from "@komaworks/diagram-editor";
 import { formatDiagram } from "@komaworks/diagram-editor/format";
 import { useSetAtom } from "jotai";
-import { ArrowLeft, Copy, MoreHorizontal, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, CopyCheck, FileDownIcon, MoreHorizontal, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -32,6 +32,8 @@ import { getErrorMessage } from "@/lib/utils";
 import { resetEditorAtom } from "@/lib/workflow-store";
 import { type SaveState, useAutosave } from "./use-autosave";
 import { useCreateDiagram } from "./use-create-diagram";
+
+import { jsonToMermaid } from "@komaworks/diagram-editor";
 
 function BackLink() {
   return (
@@ -118,6 +120,22 @@ function EditableDiagram({
       },
     });
 
+  const handleExport = () => {
+    const mermaid = jsonToMermaid(current);
+    navigator.clipboard.writeText(mermaid);
+    toast.success("Mermaid code created", {
+      duration: Infinity,
+      position: "top-right",
+      className: "bg-green-500 text-white",
+      icon: <CopyCheck className="h-4 w-4" />,
+      description: "The Mermaid code has been created",
+      action: {
+        label: "Copy",
+        onClick: () => navigator.clipboard.writeText(mermaid),
+      },
+    });
+  };
+
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5">
@@ -150,6 +168,10 @@ function EditableDiagram({
             <DropdownMenuItem onClick={handleDelete} variant="destructive">
               <Trash2 />
               Delete
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleExport} variant="default">
+              <FileDownIcon />
+              Export
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

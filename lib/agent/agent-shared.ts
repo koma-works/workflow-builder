@@ -3,6 +3,7 @@ import type { InferUITools, UIMessage } from "ai";
 import type { FeedbackPayload } from "@/components/feedback-buttons";
 import type { Canvas } from "./canvas-changes";
 import type { clientTools } from "./client-tools";
+import type { OnboardingToolName } from "./onboarding";
 import type { AgentServerTools } from "./server-tools";
 
 /** What the agent may do alone. The labels are in autonomy-panel.tsx */
@@ -52,6 +53,12 @@ export type ChangeWorkflowPart = Extract<
 export type ChangeWorkflowOutput = NonNullable<ChangeWorkflowPart["output"]>;
 
 export type ProposePlanPart = Extract<AgentPart, { type: "tool-propose_plan" }>;
+
+/** A card of the project setup */
+export type OnboardingPart = Extract<
+  AgentPart,
+  { type: `tool-${OnboardingToolName}` }
+>;
 
 export type AgentRequest = {
   messages: AgentMessage[];

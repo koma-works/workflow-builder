@@ -37,6 +37,7 @@ import { AgentAnswer } from "./agent-answer";
 const PROMPTS: SuggestedPrompt[] = [
   { label: "Which runs failed this week, and why?", mode: "send" },
   { label: "Is anything waiting for my approval?", mode: "send" },
+  { label: "Set up a new project", mode: "send" },
   {
     label: "Start a workflow for a ticket",
     prompt: "Start the [workflow name] workflow for ticket [ticket key]",
@@ -77,9 +78,11 @@ const EMPTY_CANVAS_PROMPTS: SuggestedPrompt[] = [
   },
 ];
 
+const CHANGES_SOMETHING = /^(Start|Set up) /;
+
 /** For members, who can't start or change a workflow */
 const READ_ONLY_PROMPTS = PROMPTS.filter(
-  ({ label }) => !label.startsWith("Start")
+  ({ label }) => !CHANGES_SOMETHING.test(label)
 );
 const READ_ONLY_CANVAS_PROMPTS = CANVAS_PROMPTS.filter(
   ({ mode }) => mode === "send"
@@ -288,7 +291,7 @@ export function AgentChatView({
     }
     return isOnCanvas
       ? "It can build and change the workflow on this canvas. It also looks things up and starts workflows for you."
-      : "It looks things up in your workflows, runs, projects and tickets, and can build or start a workflow for you.";
+      : "It looks things up in your workflows, runs, projects and tickets, and can set up a project, or build or start a workflow for you.";
   };
 
   const fill = (prompt: string) => {

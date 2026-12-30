@@ -18,11 +18,14 @@ import type {
   AgentPart,
   AgentSource,
   ChangeWorkflowPart,
+  OnboardingPart,
   ProposePlanPart,
   ReadResult,
   StartWorkflowPart,
 } from "@/lib/agent/agent-shared";
 import { hideCitations, parseCitations } from "@/lib/agent/cite";
+import { onboardingTools } from "@/lib/agent/onboarding";
+import { OnboardingCard } from "./onboarding-cards";
 import { StartedWorkflows } from "./started-workflows";
 import { WorkflowChange } from "./workflow-change";
 
@@ -43,6 +46,7 @@ const LOOKUP_LABELS = {
   "tool-search_saved_tickets": "Searching the saved tickets",
   "tool-list_projects": "Looking at your projects",
   "tool-search_jira_tickets": "Searching Jira",
+  "tool-get_onboarding_status": "Looking at what is set up already",
 } as const;
 
 type LookupType = keyof typeof LOOKUP_LABELS;
@@ -53,10 +57,18 @@ type Block =
   | { type: "text"; text: string }
   | { type: "plan"; part: ProposePlanPart }
   | { type: "change"; part: ChangeWorkflowPart }
+  | { type: "card"; part: OnboardingPart }
   | { type: "starts"; parts: StartWorkflowPart[] };
 
 function isLookup(part: AgentPart): part is LookupPart {
   return part.type in LOOKUP_LABELS;
+}
+
+function isOnboarding(part: AgentPart): part is OnboardingPart {
+  return (
+    part.type.startsWith("tool-") &&
+    part.type.slice("tool-".length) in onboardingTools
+  );
 }
 
 function toBlock(part: AgentPart): Block | null {
@@ -71,6 +83,9 @@ function toBlock(part: AgentPart): Block | null {
   }
   if (part.type === "tool-change_workflow") {
     return { type: "change", part };
+  }
+  if (isOnboarding(part)) {
+    return { type: "card", part };
   }
   return part.type === "tool-start_workflow"
     ? { type: "starts", parts: [part] }
@@ -111,7 +126,7 @@ function getBlockKey(block: Block, index: number): string {
   if (block.type === "text") {
     return `text-${index}`;
   }
-  return block.type === "plan" || block.type === "change"
+  return "part" in block
     ? block.part.toolCallId
     : block.parts[0].toolCallId;
 }
@@ -143,9 +158,13 @@ function toThinkingStep(part: LookupPart): ThinkingStep {
   const [source] = part.output.sources;
   const isOne =
     part.type === "tool-get_workflow" || part.type === "tool-get_run";
+  // It has no sources to count, so that would say that nothing was found
+  const hasDetail =
+    part.type !== "tool-get_onboarding_status" ||
+    "error" in (part.output.data as object);
   return {
     label: isOne && source ? `Reading ${source.title}` : label,
-    detail: describeResult(part.output),
+    detail: hasDetail ? describeResult(part.output) : undefined,
   };
 }
 
@@ -373,6 +392,17 @@ export function AgentAnswer({
           return (
             <WorkflowChange
               isActive={isLast && !isStopped && !hasFailed}
+              key={key}
+              part={block.part}
+            />
+          );
+        }
+        if (block.type === "card") {
+          return (
+            <OnboardingCard
+              announce={announce}
+              chat={chat}
+              isLive={isLive}
               key={key}
               part={block.part}
             />

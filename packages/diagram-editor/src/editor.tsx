@@ -3,6 +3,8 @@
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import {
   Braces,
+  Code,
+  CopyCheck,
   Download,
   Eye,
   Group,
@@ -28,6 +30,8 @@ import { Properties } from "./properties";
 import { NOTHING, type Selection, selectItems } from "./selection";
 import { useHistory } from "./use-history";
 import { DiagramViewer } from "./viewer";
+import { jsonToMermaid } from "./mermaid";
+import { Button } from "@/components/ui/button";
 
 const NOT_IN_FILE_NAME = /[^\p{L}\p{N}]+/gu;
 
@@ -35,6 +39,7 @@ const VIEWS = [
   { value: "canvas", label: "Canvas", icon: PenLine },
   { value: "json", label: "JSON", icon: Braces },
   { value: "preview", label: "Preview", icon: Eye },
+  { value: "mermaid", label: "Mermaid", icon: Code },
 ] as const;
 
 type View = (typeof VIEWS)[number]["value"];
@@ -362,6 +367,15 @@ function Editor({
       {view === "preview" && (
         <div className="dgm-preview">
           <DiagramViewer diagram={saved} />
+        </div>
+      )}
+      {view === "mermaid" && (
+        <div className="dgm-mermaid space-y-2 gap-2 flex flex-col w-full relative">
+          <Button className="w-fit absolute right-4 top-4" variant="outline" onClick={() => navigator.clipboard.writeText(jsonToMermaid(saved))}>
+            <CopyCheck />
+            Copy Mermaid code
+          </Button>
+          <pre>{jsonToMermaid(saved)}</pre>
         </div>
       )}
     </div>

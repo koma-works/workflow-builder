@@ -28,6 +28,7 @@ import { redactSensitiveData } from "@/lib/utils/redact";
 import type { WorkflowNode } from "@/lib/workflow-store";
 import type { AgentSource, ReadResult } from "./agent-shared";
 import { getBuildingRules } from "./building-rules";
+import { readOnboardingStatus } from "./onboarding-status";
 
 const MAX_WORKFLOWS = 100;
 const MAX_RUNS = 30;
@@ -440,6 +441,20 @@ export function createServerTools(scope: ProjectScope) {
         "Get the rules, triggers and actions for making a new workflow with change_workflow",
       inputSchema: z.object({}),
       read: async () => ({ data: getBuildingRules(), sources: [] }),
+    }),
+    get_onboarding_status: readTool({
+      description:
+        "Get what a project setup can build on: the services with their connections, what each workflow still needs, and the custom projects. With a project key, also its repositories and saved notes. Call it before setting up a project",
+      inputSchema: z.object({
+        projectKey: z
+          .string()
+          .optional()
+          .describe("Key of a custom project that exists"),
+      }),
+      read: async ({ projectKey }) => ({
+        data: await readOnboardingStatus(scope, projectKey),
+        sources: [],
+      }),
     }),
     complete_plan_step: tool({
       description:

@@ -23,7 +23,7 @@ const WORD_SEPARATORS = /\s+/;
 const LEADING_DIGITS = /^\d+/;
 
 /** "Web shop" becomes WS, "Website" becomes WEBS */
-function suggestKey(name: string): string {
+export function suggestKey(name: string): string {
   const words = name.toUpperCase().split(WORD_SEPARATORS).filter(Boolean);
   const text =
     words.length > 1 ? words.map((word) => word[0]).join("") : (words[0] ?? "");

@@ -5,3 +5,4 @@ export { DiagramEditor } from "./editor";
 export type { DiagramData } from "./format";
 export type { DiagramViewerProps } from "./viewer";
 export { DiagramViewer } from "./viewer";
+export { jsonToMermaid } from "./mermaid";

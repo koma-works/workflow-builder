@@ -13,8 +13,10 @@ import { type ToolSet, tool } from "ai";
 import { z } from "zod";
 import type { Autonomy } from "./agent-shared";
 import { canvasChangeSchema } from "./canvas-changes";
+import { onboardingTools } from "./onboarding";
 
 export const clientTools = {
+  ...onboardingTools,
   propose_plan: tool({
     description:
       "Show the person a plan before you do a job with 2 or more actions, such as starting several workflows in order. They can change steps, start it, or do it themselves. Not for questions, and not for starting 1 workflow.",
