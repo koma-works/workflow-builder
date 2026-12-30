@@ -375,7 +375,7 @@ function Editor({
             <CopyCheck />
             Copy Mermaid code
           </Button>
-          <pre>{jsonToMermaid(saved)}</pre>
+          <pre className="bg-muted p-4 rounded-md font-mono text-sm">{jsonToMermaid(saved)}</pre>
         </div>
       )}
     </div>
