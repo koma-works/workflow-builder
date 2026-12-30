@@ -78,12 +78,32 @@ async function stepHandler(
     };
   }
 
-  // A day without a time counts as a whole day, in UTC
+  // A date, "today", "yesterday", or a time back from now, such as "24h",
+  // "week" (7 days), "month" (30 days) or "last 3 days". A day without a time
+  // counts as a whole day, in UTC.
   const readTime = (value: string | undefined, dayTime: string): number => {
-    const text = String(value ?? "").trim();
-    return Date.parse(
-      /^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T${dayTime}Z` : text
+    const hour = 60 * 60 * 1000;
+    let text = String(value ?? "")
+      .trim()
+      .toLowerCase();
+    const back = text.match(
+      /^(?:(?:the )?(?:last|past) )?(\d+)? ?(h|hours?|d|days?|w|weeks?|months?)(?: ago)?$/
     );
+    if (back && (back[1] || back[2].length > 1)) {
+      const hours = { h: 1, d: 24, w: 24 * 7, m: 24 * 30 }[back[2][0]] ?? 0;
+      return Date.now() - Number(back[1] ?? 1) * hours * hour;
+    }
+    if (text === "today" || text === "yesterday") {
+      const daysBack = text === "today" ? 0 : 1;
+      text = new Date(Date.now() - daysBack * 24 * hour)
+        .toISOString()
+        .slice(0, 10);
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+      return Date.parse(`${text}T${dayTime}Z`);
+    }
+    // Without a year, Date.parse guesses one instead of failing
+    return /\d{4}/.test(text) ? Date.parse(text) : Number.NaN;
   };
   const since = input.since?.trim()
     ? readTime(input.since, "00:00:00.000")
@@ -96,7 +116,7 @@ async function stepHandler(
       success: false,
       error: {
         message:
-          "Updated From and Updated To must be dates, such as 2026-01-31",
+          "Updated From and Updated To must be a date such as 2026-01-31, or today, yesterday, 24h, 7 days, week or month",
       },
     };
   }

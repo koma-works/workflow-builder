@@ -88,7 +88,7 @@ const bitbucketPlugin: IntegrationPlugin = {
           key: "since",
           label: "Updated From",
           type: "template-input",
-          placeholder: "A date in UTC, such as 2026-01-01",
+          placeholder: "today, 24h, week (7 days), month (30 days) or 2026-01-01",
           example: "2026-01-01",
         },
         {
@@ -217,7 +217,7 @@ const bitbucketPlugin: IntegrationPlugin = {
           key: "since",
           label: "Updated From",
           type: "template-input",
-          placeholder: "The commit date in UTC, such as 2026-01-01",
+          placeholder: "today, 24h, week (7 days), month (30 days) or 2026-01-01",
           example: "2026-01-01",
         },
         {

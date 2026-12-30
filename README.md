@@ -789,7 +789,7 @@ flowchart LR
   C --> D[Send Message<br/>Google Chat]
 ```
 
-1. In List Commits, enter the repositories and set **Updated From**. Raise **Results per repository** if the report says that it is not complete.
+1. In List Commits, enter the repositories and set **Updated From**, for example to `24h`, `today`, `week` or a date. Raise **Results per repository** if the report says that it is not complete.
 2. In Write Commit Report, type `@` in **Commits** and pick the List Commits step itself, not one of its fields. The report then also says which repositories could not be read completely.
 3. In Send Message, use the `document` of Write Commit Report.
 
