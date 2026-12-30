@@ -236,8 +236,8 @@ export function renderReport({
       ? `latest ${countOf(own.length, "commit", "commits")}`
       : countOf(own.length, "commit", "commits");
     return [
-      `### ${nameOf(repository)} (${count})`,
-      hasAuthors && authors.length > 0 && `By ${authors.join(", ")}`,
+      `**${nameOf(repository)}** (${count})`,
+      hasAuthors && authors.length > 0 && `By **${authors.join(", ")}**`,
       lines.join("\n") || "- No changes worth mentioning.",
     ]
       .filter(Boolean)
@@ -246,7 +246,7 @@ export function renderReport({
 
   const period = getPeriod(commits);
   const document = [
-    `## ${title?.trim() || `Commit report${period && `, ${period}`}`}`,
+    `## ${title?.trim() || `Changelog${period && `, ${new Date(period).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`}`}`,
     commits.length > 0 ? toLine(summary) : "No commits to report.",
     ...sections,
     // Whoever gets the report can't see the warnings of the run
