@@ -53,6 +53,7 @@ export function AiAppsPage() {
             "Get ticket PROJ-123 and what we know about its code, then plan the
             change."
           </li>
+          <li>"Which tickets are assigned to me?"</li>
           <li>"Which skills did our team add for this repository?"</li>
           <li>"Show the architecture diagram and explain it."</li>
           <li>"Start the Validate Jira ticket workflow for PROJ-123."</li>

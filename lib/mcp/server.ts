@@ -12,6 +12,7 @@ import { canManageGroup, listGroupsForUser } from "@/lib/db/groups";
 import type { ProjectScope } from "@/lib/db/projects";
 import { getAddedFile, listAddedFiles } from "@/lib/db/repository-files";
 import { READ_ONLY_MESSAGE } from "@/lib/groups-shared";
+import { getWorklogIds, listMyTickets } from "@/lib/projects/my-tickets";
 import { ProjectError } from "@/lib/projects/project-error";
 import { getRunnableWorkflow, startRun } from "@/lib/run-workflow";
 import { readFileContents } from "./file-contents";
@@ -30,6 +31,8 @@ const SHARED_TOOLS = [
   "list_projects",
   "search_saved_tickets",
 ] as const;
+
+const TICKET_KEY = /^[a-z][a-z0-9_]*-\d{1,9}$/i;
 
 const repositoryUrlSchema = z
   .string()
@@ -214,6 +217,37 @@ function addRepositoryTools(server: McpServer, scope: ProjectScope) {
   );
 }
 
+function addMyTicketTools(server: McpServer, scope: ProjectScope) {
+  server.registerTool(
+    "list_my_tickets",
+    {
+      description:
+        "List the Jira tickets assigned to the person, last changed first, with their time estimates. Without updatedSince, only those that aren't done. With it, those they had at any time and that changed since then, done or not",
+      inputSchema: z.object({
+        updatedSince: z.iso.date().optional().describe("Such as 2026-01-31"),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ updatedSince }) => answer(() => listMyTickets(scope, updatedSince))
+  );
+  server.registerTool(
+    "get_worklog_ids",
+    {
+      description:
+        "Get the person's Atlassian account ID and Jira's own IDs of tickets. Only needed to use the Tempo API",
+      inputSchema: z.object({
+        keys: z
+          .array(z.string().regex(TICKET_KEY))
+          .max(50)
+          .default([])
+          .describe("Such as PROJ-123"),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    ({ keys }) => answer(() => getWorklogIds(scope, keys))
+  );
+}
+
 function addDiagramTools(server: McpServer, { userId }: ProjectScope) {
   server.registerTool(
     "list_diagrams",
@@ -306,6 +340,7 @@ export function createMcpServer({ scope, canRun }: McpCaller): McpServer {
     () => answer(() => describeGroup(scope, canRun))
   );
   addRepositoryTools(server, scope);
+  addMyTicketTools(server, scope);
   addSharedTools(server, scope);
   addDiagramTools(server, scope);
   if (canRun) {

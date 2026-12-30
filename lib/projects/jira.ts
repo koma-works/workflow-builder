@@ -23,7 +23,7 @@ type JiraProject = {
   lead?: { displayName?: string };
 };
 
-type JiraSite = { baseUrl: string; host: string; authorization: string };
+export type JiraSite = { baseUrl: string; host: string; authorization: string };
 
 /** Accepts "my-team", "my-team.atlassian.net" or a full URL */
 function getBaseUrl(site: string): string {
@@ -36,7 +36,7 @@ function getBaseUrl(site: string): string {
     : `https://${trimmed}.atlassian.net`;
 }
 
-async function getSite(connectionId: string): Promise<JiraSite> {
+export async function getSite(connectionId: string): Promise<JiraSite> {
   const credentials = await fetchCredentials(connectionId);
   const { JIRA_SITE_URL, JIRA_EMAIL, JIRA_API_TOKEN } = credentials;
   if (!(JIRA_SITE_URL && JIRA_EMAIL && JIRA_API_TOKEN)) {
@@ -49,7 +49,7 @@ async function getSite(connectionId: string): Promise<JiraSite> {
   return { baseUrl, host: new URL(baseUrl).host.toLowerCase(), authorization };
 }
 
-async function jiraGet<T>(site: JiraSite, path: string): Promise<T> {
+export async function jiraGet<T>(site: JiraSite, path: string): Promise<T> {
   const response = await fetch(`${site.baseUrl}${path}`, {
     headers: { Accept: "application/json", Authorization: site.authorization },
     cache: "no-store",
