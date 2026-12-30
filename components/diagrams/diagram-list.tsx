@@ -4,9 +4,9 @@ import {
   createDiagram,
   parseDiagramText,
 } from "@komaworks/diagram-editor/format";
-import { Copy, Plus, Upload } from "lucide-react";
+import { Copy, FolderGit2, Plus, Upload } from "lucide-react";
 import Link from "next/link";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { getDocsHref } from "@/components/docs/sections";
 import { EmptyState, LoadState } from "@/components/projects/load-state";
@@ -17,7 +17,9 @@ import { useSession } from "@/lib/auth-client";
 import type { DiagramSummary } from "@/lib/diagrams-shared";
 import { getRelativeTime } from "@/lib/utils/time";
 import { BUILT_IN_DIAGRAMS } from "./built-in-diagrams";
+import { DrawDialog } from "./draw-dialog";
 import { useCreateDiagram } from "./use-create-diagram";
+import { type Drawing, useDrawings } from "./use-drawings";
 
 const getBoxLabel = (count: number) =>
   count === 1 ? "1 box" : `${count} boxes`;
@@ -38,6 +40,35 @@ function DiagramRow({ diagram }: { diagram: DiagramSummary }) {
         {getRelativeTime(diagram.updatedAt)}
       </span>
     </li>
+  );
+}
+
+/** Repositories that an agent is reading, and the last one if that failed */
+function DrawingRows({ drawings }: { drawings: Drawing[] }) {
+  if (drawings.length === 0) {
+    return null;
+  }
+  return (
+    <ul
+      aria-label="Diagrams being drawn"
+      className="mb-4 divide-y overflow-hidden rounded-lg border border-dashed"
+    >
+      {drawings.map(({ id, workflowId, repository, startedAt, error }) => (
+        <li className={ROW_CLASS} key={id}>
+          <Link className={LINK_CLASS} href={`/workflows/${workflowId}`}>
+            {error === null
+              ? `Drawing ${repository}`
+              : `Couldn't draw ${repository}`}
+          </Link>
+          <span
+            className="text-muted-foreground text-sm data-[failed=true]:text-destructive"
+            data-failed={error !== null}
+          >
+            {error ?? `Reading the code, started ${getRelativeTime(startedAt)}`}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -78,7 +109,7 @@ function BuiltInDiagrams({ canCreate }: { canCreate: boolean }) {
   );
 }
 
-function CreateButtons() {
+function CreateButtons({ onDraw }: { onDraw: () => void }) {
   const { create, isCreating } = useCreateDiagram();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -118,6 +149,10 @@ function CreateButtons() {
         <Upload />
         Import JSON
       </Button>
+      <Button onClick={onDraw} variant="outline">
+        <FolderGit2 />
+        From a repository
+      </Button>
       <Button
         disabled={isCreating}
         onClick={() => create(createDiagram("New diagram"))}
@@ -136,6 +171,11 @@ export function DiagramList() {
     session?.activeGroupId ?? "",
     api.diagram.getAll
   );
+  const { workflow, drawings, reloadDrawings } = useDrawings(
+    session?.activeGroupId ?? "",
+    reload
+  );
+  const [isDrawing, setIsDrawing] = useState(false);
 
   const renderContent = () => {
     if (!data || error) {
@@ -145,7 +185,7 @@ export function DiagramList() {
       return (
         <EmptyState title="No diagrams yet">
           {data.canCreate
-            ? "Start with an empty one, or edit a copy of one from the docs."
+            ? "Have one drawn from a repository, start with an empty one, or edit a copy of one from the docs."
             : "An owner or admin of your group can add them."}
         </EmptyState>
       );
@@ -168,10 +208,18 @@ export function DiagramList() {
             Draw how things fit together, on a canvas or as JSON
           </p>
         </div>
-        {data?.canCreate && <CreateButtons />}
+        {data?.canCreate && <CreateButtons onDraw={() => setIsDrawing(true)} />}
       </div>
+      <DrawingRows drawings={drawings} />
       {renderContent()}
       <BuiltInDiagrams canCreate={data?.canCreate ?? false} />
+      {isDrawing && (
+        <DrawDialog
+          onClose={() => setIsDrawing(false)}
+          onStarted={reloadDrawings}
+          workflow={workflow}
+        />
+      )}
     </div>
   );
 }

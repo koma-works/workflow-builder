@@ -72,6 +72,18 @@ const PERMISSIONS: {
     owner: true,
   },
   {
+    action: "See the saved notes, files and skills of linked repositories",
+    member: true,
+    admin: true,
+    owner: true,
+  },
+  {
+    action: "Add and remove files and skills of linked repositories",
+    member: false,
+    admin: true,
+    owner: true,
+  },
+  {
     action: "Delete workflows",
     member: false,
     admin: false,

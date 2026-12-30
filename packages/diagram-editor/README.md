@@ -6,6 +6,8 @@ React components to show and edit architecture diagrams that are stored as JSON.
 - `DiagramEditor` edits one on a canvas or as JSON, with undo, preview, import and download.
 - `@komaworks/diagram-editor/format` has the types and checks, without React, so servers can use it.
 
+- `@komaworks/diagram-editor/layout` turns a list of boxes and connections into a diagram, also without React.
+
 The package doesn't save anything and knows nothing about users or permissions. That is up to the app.
 
 ## Status
@@ -208,6 +210,36 @@ export const empty = createDiagram("New diagram");
 | `createDiagram(title)` | An empty diagram |
 
 Always check a diagram that comes from a request or a file before you save or show it.
+
+### Create a diagram without positions
+
+`layoutDiagram(outline)` places everything, for diagrams that a script or a model writes. Groups go in up to 5 columns, in the direction of the arrows, and arrows go around the boxes.
+
+```ts
+import { layoutDiagram } from "@komaworks/diagram-editor/layout";
+
+export const diagram = layoutDiagram({
+  title: "Web shop",
+  legend: [{ kind: "line", label: "Order", tone: "blue" }],
+  groups: [
+    {
+      label: "Browser",
+      tone: "neutral",
+      nodes: [{ id: "cart", title: "Cart", subtitle: "React", note: "" }],
+    },
+    {
+      label: "Backend",
+      tone: "blue",
+      nodes: [{ id: "api", title: "Order API", subtitle: "REST", note: "" }],
+    },
+  ],
+  connections: [
+    { from: "cart", to: "api", label: "place order", tone: "blue" },
+  ],
+});
+```
+
+Every box is in a group. Text that doesn't fit in a box is cut off. Connections of unknown boxes, repeated IDs and empty groups are left out. Check the result with `parseDiagram` when the outline comes from outside.
 
 ## Colors and fonts
 

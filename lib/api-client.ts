@@ -14,6 +14,9 @@ import type {
 } from "./groups-shared";
 import type { Overview } from "./overview-shared";
 import type {
+  AddedFile,
+  AddedFileDetails,
+  AddedFileInput,
   CustomTicketDetails,
   CustomTicketInput,
   Project,
@@ -23,6 +26,7 @@ import type {
   ProjectRepositoryInfo,
   ProjectTickets,
   PullRequestState,
+  RepositoryKnowledge,
   RepositoryOption,
   RepositoryRun,
   SavedTickets,
@@ -560,6 +564,69 @@ export const projectApi = {
   getRepositoryRuns: (projectKey: string, connection: string) =>
     apiCall<RepositoryRun[]>(
       projectUrl(projectKey, "/repositories/runs", { connection })
+    ),
+
+  // What was saved about a linked repository, or null
+  getRepositoryKnowledge: (
+    projectKey: string,
+    connection: string,
+    repositoryId: string
+  ) =>
+    apiCall<RepositoryKnowledge | null>(
+      projectUrl(projectKey, `/repositories/${repositoryId}/knowledge`, {
+        connection,
+      })
+    ),
+
+  // Files and skills that people added for the agents of a repository
+  getAddedFiles: (
+    projectKey: string,
+    connection: string,
+    repositoryId: string
+  ) =>
+    apiCall<AddedFile[]>(
+      projectUrl(projectKey, `/repositories/${repositoryId}/files`, {
+        connection,
+      })
+    ),
+
+  // Replaces one with the same name
+  addFile: (
+    projectKey: string,
+    connection: string,
+    repositoryId: string,
+    file: AddedFileInput
+  ) =>
+    apiCall<AddedFile>(
+      projectUrl(projectKey, `/repositories/${repositoryId}/files`, {
+        connection,
+      }),
+      { method: "POST", body: JSON.stringify(file) }
+    ),
+
+  getAddedFile: (
+    projectKey: string,
+    connection: string,
+    repositoryId: string,
+    fileId: string
+  ) =>
+    apiCall<AddedFileDetails>(
+      projectUrl(projectKey, `/repositories/${repositoryId}/files/${fileId}`, {
+        connection,
+      })
+    ),
+
+  removeAddedFile: (
+    projectKey: string,
+    connection: string,
+    repositoryId: string,
+    fileId: string
+  ) =>
+    apiCall<{ success: boolean }>(
+      projectUrl(projectKey, `/repositories/${repositoryId}/files/${fileId}`, {
+        connection,
+      }),
+      { method: "DELETE" }
     ),
 
   unlinkRepository: (

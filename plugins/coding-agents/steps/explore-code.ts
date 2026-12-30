@@ -3,9 +3,9 @@ import { fetchCredentials } from "@/lib/credential-fetcher";
 import {
   type AgentTask,
   completeAction,
-  type PullRequestTarget,
   startAction,
 } from "../pull-request-agents";
+import { getReadTarget } from "../read-target";
 import { errorMessage, runAgent } from "../run-agent";
 
 type ExploreCodeResult =
@@ -70,49 +70,14 @@ function getPrompt(
 }
 
 function readInput(input: ExploreCodeInput) {
-  const match = (input.repositoryUrl ?? "")
-    .trim()
-    .match(
-      /^https:\/\/(github\.com|bitbucket\.org)\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/
-    );
-  if (!match) {
-    throw new Error(
-      "Repository must be a GitHub or Bitbucket Cloud URL, for example https://github.com/owner/repo"
-    );
-  }
-  const [, host, owner, repo] = match;
-
-  const timeoutMinutes = Number(input.exploreTimeoutMinutes || 20);
-  if (
-    !(
-      Number.isInteger(timeoutMinutes) &&
-      timeoutMinutes >= 5 &&
-      timeoutMinutes <= 120
-    )
-  ) {
-    throw new Error(
-      "Time limit must be a whole number of minutes from 5 to 120"
-    );
-  }
-
-  const branch = input.baseBranch?.trim() ?? "";
-  const target: PullRequestTarget = {
-    integrationId: input.integrationId,
-    context: input._context,
-    host,
-    owner,
-    repo,
-    branch,
-    baseBranch: branch,
-    timeoutMinutes,
-  };
+  const target = getReadTarget(input, input.exploreTimeoutMinutes);
   const task: AgentTask = {
     kind: "explore",
     name: "Exploration",
     model: input.agentModel || "anthropic/claude-sonnet-5.6",
     prompt: getPrompt(
-      `${owner}/${repo}`,
-      timeoutMinutes,
+      `${target.owner}/${target.repo}`,
+      target.timeoutMinutes,
       input.exploreInstructions?.trim() ?? ""
     ),
   };

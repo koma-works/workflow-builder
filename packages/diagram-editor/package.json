@@ -11,6 +11,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./format": "./src/format.ts",
+    "./layout": "./src/layout.ts",
     "./styles.css": "./src/styles.css"
   },
   "dependencies": {

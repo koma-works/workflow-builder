@@ -1,5 +1,6 @@
 import type { IntegrationPlugin } from "../registry";
 import { registerIntegration } from "../registry";
+import { ArchitectureResult } from "./components/architecture-result";
 import { DocumentResult } from "./components/document-result";
 import { CodingAgentsIcon } from "./icon";
 
@@ -58,8 +59,9 @@ const codingAgentsPlugin: IntegrationPlugin = {
           key: "agentModel",
           label: "Model",
           type: "select",
-          defaultValue: "anthropic/claude-sonnet-5.6",
+          defaultValue: "vercel/auto",
           options: [
+            { value: "vercel/auto", label: "Vercel Auto" },
             { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
             { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
             { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
@@ -136,6 +138,80 @@ const codingAgentsPlugin: IntegrationPlugin = {
           type: "template-input",
           placeholder: "{{ExploreCode.commit}}",
           example: "{{ExploreCode.commit}}",
+        },
+      ],
+    },
+    {
+      slug: "draw-architecture",
+      label: "Draw Architecture",
+      description:
+        "Read a repository and draw its architecture as a diagram. Follow it with Save Diagram to edit it on the Diagrams page",
+      category: "Coding Agents",
+      stepFunction: "drawArchitectureStep",
+      stepImportPath: "draw-architecture",
+      outputFields: [
+        { field: "diagram", description: "The diagram, for Save Diagram" },
+        {
+          field: "summary",
+          description: "How the system is built, in two or three sentences",
+        },
+        { field: "repository", description: "Repository as owner/name" },
+        { field: "repositoryUrl", description: "Repository URL" },
+        { field: "baseBranch", description: "Branch that was read" },
+        { field: "commit", description: "Commit that was read" },
+        { field: "model", description: "Model that read the code" },
+      ],
+      outputConfig: { type: "component", component: ArchitectureResult },
+      configFields: [
+        {
+          key: "repositoryUrl",
+          label: "Repository URL",
+          type: "template-input",
+          placeholder: "https://github.com/owner/repo (or bitbucket.org)",
+          example: "https://github.com/owner/repo",
+          required: true,
+        },
+        {
+          key: "baseBranch",
+          label: "Base Branch",
+          type: "template-input",
+          placeholder: "Leave empty for the default branch",
+          example: "",
+        },
+        {
+          key: "agentModel",
+          label: "Model",
+          type: "select",
+          defaultValue: "anthropic/claude-sonnet-5.6",
+          options: [
+            { value: "anthropic/claude-opus-5.6", label: "Claude Opus 5.6" },
+            { value: "anthropic/claude-fable-5.2", label: "Claude Fable 5.2" },
+            { value: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6" },
+            { value: "anthropic/claude-haiku-5.5", label: "Claude Haiku 5.5" },
+          ],
+        },
+        {
+          type: "group",
+          label: "Options",
+          fields: [
+            {
+              key: "diagramInstructions",
+              label: "Extra Instructions",
+              type: "template-textarea",
+              placeholder:
+                "For example: only the payment flow, or leave out the admin pages",
+              rows: 3,
+              example: "",
+            },
+            {
+              key: "diagramTimeoutMinutes",
+              label: "Time Limit (minutes)",
+              type: "number",
+              min: 5,
+              placeholder: "20 (up to 40 on Vercel Hobby)",
+              example: "",
+            },
+          ],
         },
       ],
     },

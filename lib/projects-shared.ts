@@ -161,6 +161,45 @@ export type RepositoryRun = Omit<TicketRun, "ticketKey"> & {
   repositoryUrl: string;
 };
 
+/** What was saved about a repository when its code was last read */
+export type RepositoryKnowledge = {
+  /** Markdown */
+  document: string;
+  branch: string | null;
+  commit: string | null;
+  savedAt: string | null;
+};
+
+export type AddedFileKind = "file" | "skill";
+
+export type AddedFileContent = {
+  /** Name of the file, or its path in the skill's folder */
+  path: string;
+  /** Base64 */
+  content: string;
+};
+
+/** A file or skill that people added for the agents of a repository */
+export type AddedFile = {
+  id: string;
+  kind: AddedFileKind;
+  name: string;
+  description: string;
+  size: number;
+  addedBy: string | null;
+  updatedAt: string;
+};
+
+export type AddedFileDetails = AddedFile & { contents: AddedFileContent[] };
+
+export type AddedFileInput = {
+  kind: AddedFileKind;
+  contents: AddedFileContent[];
+};
+
+// A request to a Vercel Function can have 4.5 MB, and Base64 adds a third
+export const MAX_ADDED_FILE_SIZE = 3 * 1024 * 1024;
+
 export function repositoryUrl(
   provider: RepositoryProvider,
   fullName: string

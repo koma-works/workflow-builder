@@ -28,6 +28,8 @@ Built-in actions:
   Loops through a list and maps every item. The output field is "text". For a list of objects, use "mapperOutput": "list" and "mapperFields": "newName: {{item.fieldName}}\\notherName: {{item.otherField}}" instead of mapperTemplate. The output field is then "items".
 - Update Ticket: {"actionType": "Update Ticket", "ticketReference": "{{@triggerId:Label.ticket_url}}", "ticketStatus": "In Progress", "ticketComment": "Text"}
   Only for custom tickets. Jira steps fail for those, and this one fails for Jira tickets. ticketStatus is To Do, In Progress or Done. Leave out what should not change.
+- Save Diagram: {"actionType": "Save Diagram", "diagramJson": "{{@drawId:Label.diagram}}"}
+  Adds a new diagram to the Diagrams page. Use the diagram of coding-agents/draw-architecture. The output fields are id, title and url.
 
 Actions of services:
 ${generateAIActionPrompts()}`;

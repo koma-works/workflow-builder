@@ -78,6 +78,16 @@ export function initializesRepository(nodes: WorkflowNode[]): boolean {
   );
 }
 
+/** Whether the workflow draws a repository and saves it to the Diagrams page */
+export function drawsRepository(nodes: WorkflowNode[]): boolean {
+  return (
+    hasWebhookTrigger(nodes) &&
+    hasAction(nodes, "coding-agents/draw-architecture") &&
+    hasAction(nodes, "Save Diagram") &&
+    !needsTicket(nodes)
+  );
+}
+
 /**
  * Whether the workflow has Jira steps and no ticket_source field to skip them
  * by, so it likely fails for a custom ticket

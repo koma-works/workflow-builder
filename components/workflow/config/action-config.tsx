@@ -386,6 +386,35 @@ function UpdateTicketFields({
   );
 }
 
+// Save Diagram fields component
+function SaveDiagramFields({
+  config,
+  onUpdateConfig,
+  disabled,
+}: {
+  config: Record<string, unknown>;
+  onUpdateConfig: (key: string, value: string) => void;
+  disabled: boolean;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="diagramJson">Diagram</Label>
+      <TemplateBadgeTextarea
+        disabled={disabled}
+        id="diagramJson"
+        onChange={(value) => onUpdateConfig("diagramJson", value)}
+        placeholder="Type @ and pick diagram from Draw Architecture"
+        rows={3}
+        value={(config?.diagramJson as string) || ""}
+      />
+      <p className="text-muted-foreground text-xs">
+        Each run adds a new diagram to the Diagrams page of the workflow's
+        group. It never replaces one.
+      </p>
+    </div>
+  );
+}
+
 // System action fields wrapper - extracts conditional rendering to reduce complexity
 function SystemActionFields({
   actionType,
@@ -439,6 +468,14 @@ function SystemActionFields({
           onUpdateConfig={onUpdateConfig}
         />
       );
+    case "Save Diagram":
+      return (
+        <SaveDiagramFields
+          config={config}
+          disabled={disabled}
+          onUpdateConfig={onUpdateConfig}
+        />
+      );
     default:
       return null;
   }
@@ -451,6 +488,7 @@ const SYSTEM_ACTIONS: Array<{ id: string; label: string }> = [
   { id: "Condition", label: "Condition" },
   { id: "Data Mapper", label: "Data Mapper" },
   { id: "Update Ticket", label: "Update Ticket" },
+  { id: "Save Diagram", label: "Save Diagram" },
 ];
 
 const SYSTEM_ACTION_IDS = SYSTEM_ACTIONS.map((a) => a.id);

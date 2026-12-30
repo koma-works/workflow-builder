@@ -7,6 +7,7 @@ import {
   type AiGatewayCredentials,
   getMissingFieldsError,
 } from "../credentials";
+import { getAddedFiles } from "../added-files";
 import { getKnowledgePrompt } from "../knowledge";
 
 type RunCodingAgentResult =
@@ -34,6 +35,8 @@ export type RunCodingAgentCoreInput = {
   timeoutMinutes?: number | string;
   // Not a setting. What an earlier step saved about the repository.
   repositoryNotes?: string;
+  // Not a setting. What people added for work on this repository.
+  addedFiles?: { prompt: string; folder: string; archive: string };
 };
 
 export type RunCodingAgentInput = StepInput &
@@ -131,6 +134,7 @@ async function stepHandler(
     "Before you change anything, read the repository's docs folder, README and contributor docs for the parts that concern this ticket. Follow its conventions, and run its relevant checks before you finish.",
     "Leave your changes in the working tree. Do not push, switch branches or open a pull request, because that happens after you finish.",
     input.repositoryNotes,
+    input.addedFiles?.prompt,
     input.agentInstructions?.trim(),
     `<ticket>\n${title}\n\n${description}\n</ticket>`,
   ]
@@ -140,6 +144,7 @@ async function stepHandler(
   const script = `set -eo pipefail
 start=$(git rev-parse HEAD)
 git checkout -q -b "$AGENT_BRANCH"
+if [ -d /tmp/knowledge/skills ]; then mkdir -p "$HOME/.claude" && cp -r /tmp/knowledge/skills "$HOME/.claude/"; fi
 printf '%s' "$AGENT_PROMPT" | claude -p --model "$AGENT_MODEL" --dangerously-skip-permissions
 git add -A
 git diff --cached --quiet || git commit -q --no-verify -m "$PR_TITLE"
@@ -195,6 +200,30 @@ curl -sS --fail-with-body -X POST "$PR_URL" -H "Content-Type: application/json" 
     return response;
   };
 
+  // Files that the team added, to be extracted at the root of the sandbox
+  const uploadAddedFiles = async (session: string) => {
+    if (!input.addedFiles?.archive) {
+      return;
+    }
+    const response = await fetch(
+      `https://api.vercel.com${session}/fs/write?teamId=${encodeURIComponent(teamId || "")}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/gzip",
+          "x-cwd": "/",
+          Authorization: `Bearer ${vercelToken}`,
+        },
+        body: Buffer.from(input.addedFiles.archive, "base64"),
+      }
+    );
+    if (!response.ok) {
+      throw new Error(
+        `could not copy the added files to the sandbox: HTTP ${response.status}`
+      );
+    }
+  };
+
   // A waiting command streams one JSON object per line: logs, then the exit code
   const cloneRepository = async (commandsPath: string) => {
     const response = await callSandbox(commandsPath, {
@@ -248,6 +277,7 @@ curl -sS --fail-with-body -X POST "$PR_URL" -H "Content-Type: application/json" 
     sessionPath = `/v2/sandboxes/sessions/${created.session.id}`;
 
     await cloneRepository(`${sessionPath}/cmd`);
+    await uploadAddedFiles(sessionPath);
 
     const started = (await (
       await callSandbox(`${sessionPath}/cmd`, {
@@ -308,11 +338,16 @@ export async function runCodingAgentStep(
     if (message) {
       return { success: false, error: { message } };
     }
-    const repositoryNotes = await getKnowledgePrompt(
-      credentials,
-      input.repositoryUrl
+    const [repositoryNotes, addedFiles] = await Promise.all([
+      getKnowledgePrompt(credentials, input.repositoryUrl),
+      getAddedFiles(input._context?.executionId, input.repositoryUrl, {
+        withSkills: true,
+      }),
+    ]);
+    return await stepHandler(
+      { ...input, repositoryNotes, addedFiles },
+      credentials
     );
-    return await stepHandler({ ...input, repositoryNotes }, credentials);
   });
 }
 runCodingAgentStep.maxRetries = 0;

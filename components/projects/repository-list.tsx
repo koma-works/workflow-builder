@@ -20,6 +20,7 @@ import type {
 import { getErrorMessage } from "@/lib/utils";
 import { getRelativeTime } from "@/lib/utils/time";
 import { getInitializationExample } from "@/lib/workflow-examples";
+import { KnowledgeSheet } from "./knowledge-sheet";
 import { LinkRepositoryDialog } from "./link-repository-dialog";
 
 function getRunLabel(run: RepositoryRun): string {
@@ -36,12 +37,14 @@ function getRunLabel(run: RepositoryRun): string {
 }
 
 function RepositoryItem({
+  project,
   repository,
   run,
   canInitialize,
   onInitialize,
   onUnlink,
 }: {
+  project: Project;
   repository: ProjectRepositoryInfo;
   run: RepositoryRun | undefined;
   canInitialize: boolean;
@@ -49,7 +52,7 @@ function RepositoryItem({
   onUnlink: () => Promise<void>;
 }) {
   const [isStarting, setIsStarting] = useState(false);
-  const label = run ? "Read the code again" : "Read the code";
+  const [isKnowledgeOpen, setIsKnowledgeOpen] = useState(false);
 
   const initialize = async () => {
     setIsStarting(true);
@@ -90,18 +93,15 @@ function RepositoryItem({
         )}
       </div>
       <div className="-mr-2 flex shrink-0">
-        {canInitialize && (
-          <Button
-            aria-label={`${label} of ${repository.fullName}`}
-            disabled={isStarting || isActiveRun(run)}
-            onClick={initialize}
-            size="icon"
-            title={label}
-            variant="ghost"
-          >
-            <BookOpen className="size-4" />
-          </Button>
-        )}
+        <Button
+          aria-label={`View knowledge about ${repository.fullName}`}
+          onClick={() => setIsKnowledgeOpen(true)}
+          size="icon"
+          title="View knowledge"
+          variant="ghost"
+        >
+          <BookOpen className="size-4" />
+        </Button>
         <Button
           aria-label={`Unlink ${repository.fullName}`}
           onClick={onUnlink}
@@ -112,6 +112,16 @@ function RepositoryItem({
           <X className="size-4" />
         </Button>
       </div>
+      {isKnowledgeOpen && (
+        <KnowledgeSheet
+          isStarting={isStarting}
+          onClose={() => setIsKnowledgeOpen(false)}
+          onInitialize={canInitialize ? initialize : undefined}
+          project={project}
+          repository={repository}
+          run={run}
+        />
+      )}
     </li>
   );
 }
@@ -225,6 +235,7 @@ export function RepositoryList({
               key={repository.id}
               onInitialize={() => start(repository)}
               onUnlink={() => unlink(repository)}
+              project={project}
               repository={repository}
               run={runs.get(repository.url)}
             />

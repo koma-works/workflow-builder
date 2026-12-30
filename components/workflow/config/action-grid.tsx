@@ -71,6 +71,12 @@ const SYSTEM_ACTIONS: ActionType[] = [
     description: "Set the status of a custom ticket or comment on it",
     category: "System",
   },
+  {
+    id: "Save Diagram",
+    label: "Save Diagram",
+    description: "Add a diagram to the Diagrams page",
+    category: "System",
+  },
 ];
 
 // Combine System actions with plugin actions

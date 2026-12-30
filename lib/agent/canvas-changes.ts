@@ -16,6 +16,7 @@ const BUILT_IN_ACTIONS = [
   "Condition",
   "Data Mapper",
   "Update Ticket",
+  "Save Diagram",
 ];
 
 const STEP_DISTANCE = 250;

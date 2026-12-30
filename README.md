@@ -76,6 +76,8 @@ Groups let people work on the same workflows without sharing passwords or tokens
 | Create, edit and run workflows, and approve waiting steps | | ✓ | ✓ |
 | See custom projects and tickets, and sync Jira tickets | ✓ | ✓ | ✓ |
 | Create, edit and delete custom projects and tickets | | ✓ | ✓ |
+| See the saved notes, files and skills of linked repositories | ✓ | ✓ | ✓ |
+| Add and remove files and skills of linked repositories | | ✓ | ✓ |
 | Use the group's connections in workflows | ✓ | ✓ | ✓ |
 | Add, view, edit and delete the group's connections | | ✓ | ✓ |
 | Create and revoke the group's API keys | | ✓ | ✓ |
@@ -127,7 +129,7 @@ A plugin adds an outside service to the builder. Add your credentials once under
 - **Bitbucket**: List Repositories, Get File Content, List Commits, Create Branch, List Pull Requests, Get Pull Request, Create Pull Request, Comment on Pull Request, Merge Pull Request
 - **Blob**: Put Blob, List Blobs
 - **Clerk**: Get User, Create User, Update User, Delete User
-- **Coding Agents**: Explore Code, Save Knowledge, Review Ticket, Run Coding Agent, Build and Test Pull Request
+- **Coding Agents**: Explore Code, Save Knowledge, Draw Architecture, Review Ticket, Run Coding Agent, Build and Test Pull Request
 - **Confluence**: Search Pages, Get Page, Create Page, Update Page, Add Page Comment
 - **fal.ai**: Generate Image, Generate Video, Upscale Image, Remove Background, Image to Image
 - **Firebase (FCM)**: Send Push Notification, Send Topic Notification
@@ -701,21 +703,48 @@ flowchart LR
 
 1. Add an **AI Gateway** connection with all of its fields, as in the first example.
 2. Open a project under **Projects** and choose **Add workflow** below its repositories. This creates *Initialize project*. If you have more than one AI Gateway connection, choose one in both steps.
-3. Link a repository. Its status is shown in the list. The book button reads the code again, also for repositories that were linked earlier.
+3. Link a repository. Its status is shown in the list. The book button shows what was saved, and **Read the code again** there replaces it. This also works for repositories that were linked earlier.
 
 Good to know:
 
 - **Which workflow starts:** the oldest one in the group that has a webhook trigger and a Save Knowledge step, and that doesn't need a ticket. You can add steps to it, such as a message to Slack.
 - **Where it is saved:** on a [Vercel Drive](https://vercel.com/docs/drives) named `repository-knowledge`, in the Vercel project of the connection, with one Markdown file per repository. Reading the code again replaces the file.
+- **Who can see it:** everyone in the group, on the project page, for repositories linked to that project. It is read with the AI Gateway connections of the group. When they have different Vercel projects, the newest file is shown.
 - **Use the same Vercel project everywhere.** A step only finds the notes when its connection has the same Vercel project as the one that saved them. Without notes it works as before.
 - **Notes get old.** They name the commit they describe, and agents are told to trust the code over the notes. Nothing updates them by itself.
 - **Unlinking keeps the file.** Delete it from the drive if you no longer want it.
+- **Add your own files and skills:** the view behind the book button has a second tab for them. Owners and admins add files, write a skill, or upload a `SKILL.md`, .zip or .skill file. They are stored in the database per group and repository, up to 3 MB each and 20 MB per repository, so reading the code again doesn't touch them and other groups don't see them. A run gets those of the groups its workflow is in, while the repository is linked to a project there. Run Coding Agent and Build and Test Pull Request get both. Review Ticket gets only the files. Explore Code gets neither, because other groups can read its result.
 - **Every link costs a run,** both AI Gateway use and sandbox time.
+
+## Example: draw the architecture of a repository
+
+An agent reads a repository and draws how it is built: the parts, what connects them, and the outside services. The result is a normal diagram on the **Diagrams** page, so you can move, rename and add things afterwards.
+
+```mermaid
+flowchart LR
+  A[Webhook<br/>repository_url, base_branch] --> B[Draw Architecture<br/>Vercel Sandbox]
+  B --> C[Save Diagram]
+  C --> D[Diagrams page]
+```
+
+1. Add an **AI Gateway** connection with all of its fields, as in the first example.
+2. Open **Diagrams** and choose **From a repository**. The first time, this adds the workflow *Draw architecture*. If you have more than one AI Gateway connection, choose one in its DrawArchitecture step and draw the repository again.
+3. Enter the repository's address. The page shows that it is being drawn, and adds the diagram when it is done.
+
+Good to know:
+
+- **Other ways to start it:** **Start workflow** on a project page, or a call to its webhook.
+- **Drawing it again adds a new diagram.** Nothing is ever replaced, so changes made by hand are safe. Delete the ones you don't need.
+- **Which group gets it:** the group the workflow is shared with. If there are several, the one that the person who started it is working in.
+- **To steer it,** use **Extra Instructions** in the DrawArchitecture step, such as "only the payment flow".
+- **The agent only names boxes and arrows.** The app places them, so the layout is always readable but not always how you would draw it.
+- **If knowledge was saved for the repository,** the agent starts with it. Added files and skills are not used.
+- **Every diagram costs a run,** both AI Gateway use and sandbox time.
 
 ## Known limitations
 
 - Schedule triggers don't run in the builder.
-- Explore Code, Save Knowledge, Build and Test Pull Request, Save Ticket, Remove Ticket and Update Ticket do nothing in exported code. The export only has an empty placeholder for them.
+- Explore Code, Draw Architecture, Save Knowledge, Build and Test Pull Request, Save Ticket, Remove Ticket, Update Ticket and Save Diagram do nothing in exported code. The export only has an empty placeholder for them.
 - Exporting a workflow as code is experimental. Steps that use values from earlier steps need fixing by hand in the exported project.
 - There is no import button for workflows. Use `POST /api/workflows/create` while signed in, as the script above does.
 

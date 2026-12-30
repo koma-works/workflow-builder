@@ -6,13 +6,17 @@ import { getCustomProject } from "@/lib/db/custom-projects";
 import { canCreateWorkflows, resolveActiveGroupId } from "@/lib/db/groups";
 import {
   listProjectConnections,
+  listProjectRepositories,
   type ProjectRef,
   type ProjectScope,
 } from "@/lib/db/projects";
 import type { CustomProject } from "@/lib/db/schema";
 import { getJiraSiteHost } from "@/lib/projects/jira";
 import { ProjectError } from "@/lib/projects/project-error";
-import { CUSTOM_SOURCE } from "@/lib/projects-shared";
+import {
+  CUSTOM_SOURCE,
+  type ProjectRepositoryInfo,
+} from "@/lib/projects-shared";
 
 const PROJECT_KEY = /^[A-Z][A-Z0-9_]*$/;
 
@@ -43,12 +47,12 @@ export async function requireProjectScope(
  * Custom projects and tickets follow the rule for workflows: members of a
  * group can only look
  */
-export async function requireEditor({ userId }: ProjectScope): Promise<void> {
+export async function requireEditor(
+  { userId }: ProjectScope,
+  message = "Members can only view this group's custom projects and tickets. Ask a group owner or admin for access."
+): Promise<void> {
   if (!(await canCreateWorkflows(userId))) {
-    throw new ProjectError(
-      "Members can only view this group's custom projects and tickets. Ask a group owner or admin for access.",
-      403
-    );
+    throw new ProjectError(message, 403);
   }
 }
 
@@ -101,6 +105,21 @@ export async function requireEditableProject(
   }
   await requireEditor(scope);
   return customProject;
+}
+
+/** The linked repository a request is about, in the project from the path */
+export async function requireRepository(
+  request: Request,
+  context: { params: Promise<{ projectId: string; repositoryId: string }> }
+): Promise<{ scope: ProjectScope; repository: ProjectRepositoryInfo }> {
+  const { scope, project } = await requireProject(request, context);
+  const { repositoryId } = await context.params;
+  const repositories = await listProjectRepositories(scope, project);
+  const repository = repositories.find(({ info }) => info.id === repositoryId);
+  if (!repository) {
+    throw new ProjectError("Repository not found", 404);
+  }
+  return { scope, repository: repository.info };
 }
 
 /** Runs a route, and turns its errors into responses */

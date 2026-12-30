@@ -67,8 +67,13 @@ export function OnboardingPage() {
             their way around the code.
           </li>
           <li>
-            Notes are not updated by themselves. After larger changes, use the
-            book button next to the repository to read the code again.
+            To read the notes yourself, use the book button next to the
+            repository. Everyone in the group can. Notes can't be edited there.
+          </li>
+          <li>
+            Notes are not updated by themselves. After larger changes, open them
+            and choose <strong>Read the code again</strong>. This needs an owner
+            or admin.
           </li>
           <li>
             The notes are found only by steps whose AI Gateway connection uses
@@ -78,6 +83,36 @@ export function OnboardingPage() {
             Reviews also read the repository's <Code>docs</Code> folder.
             Business rules, terms and a short map of the screens there make the
             questions better.
+          </li>
+        </Bullets>
+      </Section>
+
+      <Section title="Add your own files and skills">
+        <p>
+          Open the notes of a repository and choose{" "}
+          <strong>Files and skills</strong> to give agents what the code doesn't
+          say, such as a style guide, an API description or a design. Owners and
+          admins add them, everyone in the group can read them.
+        </p>
+        <Bullets>
+          <li>
+            Files are for reading. Ticket reviews and the agents that build,
+            test and fix get them.
+          </li>
+          <li>
+            A skill tells an agent how to do something, for example how to write
+            a migration in this project. Write one in the app, or upload a{" "}
+            <Code>SKILL.md</Code> or a .zip or .skill file with one. The agents
+            that build, test and fix use skills. Ticket reviews don't.
+          </li>
+          <li>
+            They belong to your group. Another group that links the same
+            repository doesn't see or use them.
+          </li>
+          <li>Reading the code again doesn't change them.</li>
+          <li>
+            Don't add passwords or keys. Agents can read everything here, and a
+            skill can make them run commands, so only upload skills you trust.
           </li>
         </Bullets>
         <p>

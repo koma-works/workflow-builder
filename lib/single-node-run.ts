@@ -90,6 +90,14 @@ const SYSTEM_ACTION_FIELDS: Record<string, ActionConfigFieldBase[]> = {
     },
     { key: "ticketComment", label: "Comment", type: "template-textarea" },
   ],
+  "Save Diagram": [
+    {
+      key: "diagramJson",
+      label: "Diagram",
+      type: "template-textarea",
+      required: true,
+    },
+  ],
 };
 
 function isBlank(value: unknown): boolean {

@@ -6,14 +6,15 @@ Instructions for AI agents that change this package. The root `AGENTS.md` applie
 
 - **No imports from the app.** Nothing from `@/`, no Next.js, no Jotai, no shadcn/ui, no Tailwind classes. The package has to work in another app. This replaces the root rule to use shadcn/ui.
 - **No saving, sessions or permissions.** The editor reports changes through `onChange`. The app does the rest, in `components/diagrams/` and `lib/db/diagrams.ts`.
-- **`format.ts` stays free of React and browser APIs.** API routes and the database schema import it.
+- **`format.ts` and `layout.ts` stay free of React and browser APIs.** API routes, workflow steps and the database schema import them.
 - **Ask before you add a dependency.** Users of the package install it too. Today these are `@xyflow/react` and `lucide-react`.
-- **Public means exported from `index.ts` or `format.ts`.** Changing those exports, the props, the JSON format or a `--diagram-*` variable can break apps and saved diagrams.
+- **Public means exported from `index.ts`, `format.ts` or `layout.ts`.** Changing those exports, the props, the JSON format or a `--diagram-*` variable can break apps and saved diagrams.
 
 ## Where things are
 
 - `format.ts`: types, checks, and reading and writing JSON
 - `geometry.ts`: points, paths, routes. Knows nothing about diagrams
+- `layout.ts`: places boxes and arrows of an outline that has no positions
 - `changes.ts`: every change to a diagram, as functions that return a new one
 - `shapes.tsx`: boxes, groups, arrows and labels as SVG, used by both the viewer and the editor
 - `viewer.tsx`: `DiagramViewer`
@@ -34,6 +35,8 @@ Instructions for AI agents that change this package. The root `AGENTS.md` applie
 - **Arrows are not React Flow edges.** They store only a path, and can end on a group or nowhere. `findAttachment` works out which box an end touches. Don't add `source` or `target` to the format without a plan for saved diagrams.
 - **Stacked boxes** are 8 units larger to the right and bottom. Use `outline` for what the eye sees and `rect` for the box itself.
 - **Curved paths.** `parsePath` returns null for them. Every caller has to handle that.
+
+- **Layout.** `layout.ts` puts groups in columns, orders them so few arrows cross, spreads arrow ends along the sides of the boxes, and gives each arrow its own place to turn between two columns. An arrow that skips a column gets an empty item there, so it never runs behind a box. Letter widths in `LETTER` match the font sizes in `styles.css`.
 
 ## Traps
 

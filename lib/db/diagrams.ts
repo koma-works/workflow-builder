@@ -9,10 +9,11 @@ import type { DiagramSummary, SavedDiagram } from "../diagrams-shared";
 import {
   accessibleDiagramCondition,
   editableDiagramCondition,
+  getWorkflowGroupIds,
   resolveActiveGroupId,
 } from "./groups";
 import { db } from "./index";
-import { diagrams } from "./schema";
+import { diagrams, workflowExecutions, workflows } from "./schema";
 
 /** Diagrams of the group the user is working in, and those in no group */
 export async function listDiagrams(userId: string): Promise<DiagramSummary[]> {
@@ -66,9 +67,9 @@ export async function getDiagram(
   };
 }
 
-/** Adds a diagram to the group the user is working in */
-export async function createDiagram(
+async function insertDiagram(
   userId: string,
+  groupId: string | null,
   data: DiagramData
 ): Promise<{ id: string }> {
   const now = new Date();
@@ -76,7 +77,7 @@ export async function createDiagram(
     .insert(diagrams)
     .values({
       userId,
-      groupId: await resolveActiveGroupId(userId),
+      groupId,
       data,
       // The database clock is more precise than what the browser sends back
       createdAt: now,
@@ -84,6 +85,38 @@ export async function createDiagram(
     })
     .returning({ id: diagrams.id });
   return row;
+}
+
+/** Adds a diagram to the group the user is working in */
+export async function createDiagram(
+  userId: string,
+  data: DiagramData
+): Promise<{ id: string }> {
+  return await insertDiagram(userId, await resolveActiveGroupId(userId), data);
+}
+
+/**
+ * Adds a diagram for a run of a workflow, to a group the workflow is in. With
+ * several, the one that the person who started it is working in comes first.
+ * Never replaces a diagram, because people edit them.
+ */
+export async function createDiagramFromRun(
+  executionId: string,
+  data: DiagramData
+): Promise<{ id: string }> {
+  const [run] = await db
+    .select({ workflowId: workflows.id, userId: workflowExecutions.userId })
+    .from(workflowExecutions)
+    .innerJoin(workflows, eq(workflows.id, workflowExecutions.workflowId))
+    .where(eq(workflowExecutions.id, executionId));
+  if (!run) {
+    throw new Error("The run of this step was not found");
+  }
+  const groupIds = await getWorkflowGroupIds(run.workflowId);
+  const activeGroupId = await resolveActiveGroupId(run.userId);
+  const groupId =
+    groupIds.find((id) => id === activeGroupId) ?? groupIds.sort()[0] ?? null;
+  return await insertDiagram(run.userId, groupId, data);
 }
 
 /**

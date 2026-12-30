@@ -1,11 +1,14 @@
 import "server-only";
 
+import type { DiagramData } from "@komaworks/diagram-editor/format";
 import { FatalError } from "workflow";
 import { fetchCredentials } from "@/lib/credential-fetcher";
 import type { StepContext } from "@/lib/steps/step-handler";
 import { getErrorMessage } from "@/lib/utils";
 import { redactSensitiveData } from "@/lib/utils/redact";
 import { logStepCompleteDb, logStepStartDb } from "@/lib/workflow-logging";
+import { getAddedFiles, INSTALL_SKILLS } from "./added-files";
+import { ARCHITECTURE_SCHEMA, drawArchitecture } from "./architecture";
 import {
   type AiGatewayCredentials,
   getMissingFieldsError,
@@ -13,7 +16,8 @@ import {
 import { getKnowledgePrompt } from "./knowledge";
 
 /**
- * Steps behind the Build and Test Pull Request and Explore Code actions.
+ * Steps behind the Build and Test Pull Request, Explore Code and Draw
+ * Architecture actions.
  *
  * Each agent runs in its own Vercel Sandbox. What an agent did is always read
  * from Vercel, never from the request that wakes the workflow, so nothing
@@ -35,7 +39,7 @@ export type PullRequestTarget = {
 };
 
 export type AgentTask = {
-  kind: "build" | "test" | "fix" | "explore";
+  kind: "build" | "test" | "fix" | "explore" | "diagram";
   name: string;
   model: string;
   prompt: string;
@@ -64,6 +68,13 @@ export type Exploration = {
   commit: string;
 };
 
+export type DrawnArchitecture = {
+  summary: string;
+  diagram: DiagramData;
+  branch: string;
+  commit: string;
+};
+
 export type AgentOutcome =
   | {
       success: true;
@@ -71,6 +82,7 @@ export type AgentOutcome =
       summary: string;
       report?: TestReport;
       exploration?: Exploration;
+      architecture?: DrawnArchitecture;
     }
   | { success: false; error: string };
 
@@ -104,6 +116,7 @@ git clone -q --depth 50 --branch "$START_BRANCH" "$CLONE_URL" /vercel/repo >&2
 cd /vercel/repo
 git fetch -q --depth 50 origin "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH" >&2
 git checkout -q -B "$AGENT_BRANCH" >&2
+${INSTALL_SKILLS}
 start=$(git rev-parse HEAD)
 printf '%s' "$AGENT_PROMPT" | timeout -k 10 "$AGENT_TIMEOUT" claude -p --model "$AGENT_MODEL" --dangerously-skip-permissions --output-format json
 git add -A >&2
@@ -116,6 +129,7 @@ ${WAKE_WORKFLOW}
 git clone -q --depth 50 --branch "$AGENT_BRANCH" "$CLONE_URL" /vercel/repo >&2
 cd /vercel/repo
 git fetch -q --depth 50 origin "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH" >&2
+${INSTALL_SKILLS}
 printf '%s' "$AGENT_PROMPT" | timeout -k 10 "$AGENT_TIMEOUT" claude -p --model "$AGENT_MODEL" --dangerously-skip-permissions --setting-sources user --strict-mcp-config --output-format json --json-schema "$REPORT_SCHEMA"`;
 
 // The agent only gets tools that read, and none of the repository's own hooks
@@ -173,8 +187,20 @@ const REPORT_SCHEMA = {
   additionalProperties: false,
 };
 
+/** Agents that write about a repository and don't change or run it */
+function isReader(kind: AgentTask["kind"]): boolean {
+  return kind === "explore" || kind === "diagram";
+}
+
+function getSchema(kind: AgentTask["kind"]) {
+  if (kind === "diagram") {
+    return ARCHITECTURE_SCHEMA;
+  }
+  return kind === "explore" ? EXPLORATION_SCHEMA : REPORT_SCHEMA;
+}
+
 function getScript(kind: AgentTask["kind"]): string {
-  if (kind === "explore") {
+  if (isReader(kind)) {
     return EXPLORE_SCRIPT;
   }
   return kind === "test" ? TEST_SCRIPT : CHANGE_SCRIPT;
@@ -268,6 +294,33 @@ async function callVercel(
   return response;
 }
 
+/** Extracts a .tar.gz at the root of the sandbox */
+async function uploadArchive(
+  credentials: Credentials,
+  sessionId: string,
+  archive: string
+) {
+  const query = new URLSearchParams({ teamId: credentials.teamId });
+  const response = await fetch(
+    `https://api.vercel.com/v2/sandboxes/sessions/${sessionId}/fs/write?${query}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/gzip",
+        "x-cwd": "/",
+        Authorization: `Bearer ${credentials.vercelToken}`,
+      },
+      body: Buffer.from(archive, "base64"),
+    }
+  );
+  if (!response.ok) {
+    throw new HttpError(
+      response.status,
+      `The added files could not be copied to the sandbox (HTTP ${response.status})`
+    );
+  }
+}
+
 async function stopSandbox(credentials: Credentials, sessionId: string) {
   await callVercel(credentials, `/v2/sandboxes/sessions/${sessionId}/stop`, {
     body: {},
@@ -333,15 +386,15 @@ function getNetworkPolicy(
   ];
   const repositoryPath = `/${target.owner}/${target.repo}.git`;
   const paths =
-    kind === "test" || kind === "explore"
+    kind === "test" || isReader(kind)
       ? [
           { exact: `${repositoryPath}/info/refs` },
           { exact: `${repositoryPath}/git-upload-pack` },
         ]
       : [{ startsWith: `${repositoryPath}/` }];
 
-  const otherHosts: Record<string, []> = kind === "explore" ? {} : { "*": [] };
-  if (kind === "explore" && callbackUrl.startsWith("https://")) {
+  const otherHosts: Record<string, []> = isReader(kind) ? {} : { "*": [] };
+  if (isReader(kind) && callbackUrl.startsWith("https://")) {
     otherHosts[new URL(callbackUrl).hostname] = [];
   }
 
@@ -410,7 +463,7 @@ export async function startAgent(
   // Its own ID, so the node on the canvas keeps the state of the whole action.
   // An explorer works alone, so the log of its action already says it all.
   const log = await startLog(
-    target.context && task.kind !== "explore"
+    target.context && !isReader(task.kind)
       ? {
           ...target.context,
           nodeId: `${target.context.nodeId}:${task.name}`,
@@ -426,11 +479,19 @@ export async function startAgent(
   try {
     credentials = await getCredentials(target.integrationId);
     await checkGitAccess(target, credentials.gitToken);
+    // Not for an explorer, because other groups can read what it writes
+    const added = isReader(task.kind)
+      ? undefined
+      : await getAddedFiles(
+          target.context?.executionId,
+          `https://${target.host}/${target.owner}/${target.repo}`,
+          { withSkills: true }
+        );
     const created = (await (
       await callVercel(credentials, "/v3/sandboxes", {
         body: {
           projectId: credentials.projectId || "",
-          name: `${task.kind === "explore" ? "code" : "pull-request"}-${task.kind}-${crypto.randomUUID().slice(0, 8)}`,
+          name: `${isReader(task.kind) ? "code" : "pull-request"}-${task.kind}-${crypto.randomUUID().slice(0, 8)}`,
           // Room for cloning and pushing around the agent's own time limit
           timeout: (target.timeoutMinutes + 5) * 60_000,
           persistent: false,
@@ -444,6 +505,9 @@ export async function startAgent(
       })
     ).json()) as { session: { id: string } };
     sessionId = created.session.id;
+    if (added?.archive) {
+      await uploadArchive(credentials, sessionId, added.archive);
+    }
 
     const started = (await (
       await callVercel(credentials, `/v2/sandboxes/sessions/${sessionId}/cmd`, {
@@ -458,17 +522,17 @@ export async function startAgent(
             AGENT_BRANCH: target.branch,
             BASE_BRANCH: target.baseBranch,
             AGENT_MODEL: task.model,
-            AGENT_PROMPT: task.prompt,
+            AGENT_PROMPT: [added?.prompt, task.prompt]
+              .filter(Boolean)
+              .join("\n\n"),
             AGENT_TIMEOUT: `${target.timeoutMinutes * 60}`,
             COMMIT_MESSAGE: task.commitMessage ?? "",
-            REPORT_SCHEMA: JSON.stringify(
-              task.kind === "explore" ? EXPLORATION_SCHEMA : REPORT_SCHEMA
-            ),
+            REPORT_SCHEMA: JSON.stringify(getSchema(task.kind)),
             ANTHROPIC_BASE_URL: "https://ai-gateway.vercel.sh/claude-code",
             ANTHROPIC_AUTH_TOKEN: "added-by-sandbox-firewall",
             ANTHROPIC_API_KEY: "",
             // An explorer can't reach the hosts this traffic goes to
-            ...(task.kind === "explore" && {
+            ...(isReader(task.kind) && {
               CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
             }),
             GIT_TERMINAL_PROMPT: "0",
@@ -556,6 +620,12 @@ async function readOutput(credentials: Credentials, agent: RunningAgent) {
   return { stdout: join("stdout"), stderr: join("stderr") };
 }
 
+function readCommit(stdout: string) {
+  const [, commit = "", branch = ""] =
+    stdout.match(EXPLORED_COMMIT_PATTERN) ?? [];
+  return { commit, branch };
+}
+
 function readExploration(stdout: string, answer: AgentAnswer): AgentOutcome {
   const written = answer.structured_output as
     | Pick<Exploration, "summary" | "document">
@@ -564,15 +634,36 @@ function readExploration(stdout: string, answer: AgentAnswer): AgentOutcome {
   if (!(written && document)) {
     return { success: false, error: "The agent did not write a document" };
   }
-  const [, commit = "", branch = ""] =
-    stdout.match(EXPLORED_COMMIT_PATTERN) ?? [];
   const summary = written.summary.trim();
   return {
     success: true,
     changed: false,
     summary,
-    exploration: { summary, document, branch, commit },
+    exploration: { summary, document, ...readCommit(stdout) },
   };
+}
+
+function readArchitecture(stdout: string, answer: AgentAnswer): AgentOutcome {
+  if (!answer.structured_output) {
+    return {
+      success: false,
+      error: "The agent did not describe the architecture",
+    };
+  }
+  try {
+    const drawn = drawArchitecture(answer.structured_output);
+    return {
+      success: true,
+      changed: false,
+      summary: drawn.summary,
+      architecture: { ...drawn, ...readCommit(stdout) },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: `The agent's answer could not be drawn: ${getErrorMessage(error)}`,
+    };
+  }
 }
 
 function readOutcome(
@@ -604,8 +695,10 @@ function readOutcome(
       error: reason || `The agent stopped with code ${exitCode}`,
     };
   }
-  if (kind === "explore") {
-    return readExploration(stdout, answer);
+  if (isReader(kind)) {
+    return kind === "diagram"
+      ? readArchitecture(stdout, answer)
+      : readExploration(stdout, answer);
   }
   if (kind !== "test") {
     return { success: true, changed, summary: answer.result?.trim() ?? "" };

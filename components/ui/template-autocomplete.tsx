@@ -154,6 +154,14 @@ const getCommonFields = (node: WorkflowNode) => {
     ];
   }
 
+  if (actionType === "Save Diagram") {
+    return [
+      { field: "id", description: "Diagram ID" },
+      { field: "title", description: "Title of the diagram" },
+      { field: "url", description: "Path of the diagram in this app" },
+    ];
+  }
+
   // AI Gateway generate-text has dynamic output based on format/schema
   if (isActionType(actionType, "Generate Text", "ai-gateway/generate-text")) {
     const aiFormat = node.data.config?.aiFormat as string | undefined;

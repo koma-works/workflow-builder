@@ -14,6 +14,8 @@ import {
 } from "drizzle-orm/pg-core";
 import type { GroupRole } from "../groups-shared";
 import type {
+  AddedFileContent,
+  AddedFileKind,
   CustomTicketStatus,
   RepositoryProvider,
 } from "../projects-shared";
@@ -398,6 +400,56 @@ export const projectRepositories = pgTable(
   ]
 );
 
+// Files and skills that people added for the agents that work on a repository.
+// They belong to the group and the repository, not to one project's link.
+export const repositoryFiles = pgTable(
+  "repository_files",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    // Group that sees and uses it. Without one, only the creator does.
+    groupId: text("group_id").references((): AnyPgColumn => groups.id, {
+      onDelete: "cascade",
+    }),
+    // Who added it, or replaced it last
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    provider: text("provider").notNull().$type<RepositoryProvider>(),
+    // Lower case, because both Git hosts ignore case in these names
+    fullName: text("full_name").notNull(),
+    kind: text("kind").notNull().$type<AddedFileKind>(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    // In bytes, of all contents together
+    size: integer("size").notNull(),
+    // One for a file. A skill has SKILL.md and maybe others.
+    contents: jsonb("contents").notNull().$type<AddedFileContent[]>(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("repository_files_group_idx")
+      .on(
+        table.groupId,
+        table.provider,
+        table.fullName,
+        table.kind,
+        table.name
+      )
+      .where(sql`${table.groupId} is not null`),
+    uniqueIndex("repository_files_user_idx")
+      .on(
+        table.userId,
+        table.provider,
+        table.fullName,
+        table.kind,
+        table.name
+      )
+      .where(sql`${table.groupId} is null`),
+  ]
+);
+
 // Jira tickets saved by the Save Ticket action, with their project. Every group
 // shares the one copy of a ticket. jiraTicketConnections says who sees it.
 export const jiraTickets = pgTable(
@@ -503,6 +555,7 @@ export type Group = typeof groups.$inferSelect;
 export type NewGroup = typeof groups.$inferInsert;
 export type GroupMember = typeof groupMembers.$inferSelect;
 export type ProjectRepository = typeof projectRepositories.$inferSelect;
+export type RepositoryFile = typeof repositoryFiles.$inferSelect;
 export type CustomProject = typeof customProjects.$inferSelect;
 export type CustomTicket = typeof customTickets.$inferSelect;
 export type JiraTicket = typeof jiraTickets.$inferSelect;

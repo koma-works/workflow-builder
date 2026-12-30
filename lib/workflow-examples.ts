@@ -2,6 +2,7 @@
  * Example workflows. For Jira tickets: one saves the tickets that have a label
  * each time they change and removes those that lost it, the other validates one ticket when it is started.
  * For projects: one that reads a repository when it is linked.
+ * For diagrams: one that draws the architecture of a repository.
  */
 import { findActionById } from "@/plugins";
 import type { WorkflowData } from "./api-client";
@@ -221,6 +222,36 @@ const INITIALIZE_PROJECT: ExampleWorkflow = {
   edges: [edge("webhook", "explore"), edge("explore", "save")],
 };
 
+const DRAW_ARCHITECTURE: ExampleWorkflow = {
+  name: "Draw architecture",
+  description:
+    "Reads the code of a repository and adds a diagram of its architecture to the Diagrams page.",
+  nodes: [
+    webhook(["repository_url", "base_branch"], "Repository"),
+    node(
+      "draw",
+      "DrawArchitecture",
+      { x: 300, y: 0 },
+      {
+        actionType: "coding-agents/draw-architecture",
+        repositoryUrl: "{{@webhook:Repository.repository_url}}",
+        baseBranch: "{{@webhook:Repository.base_branch}}",
+        agentModel: "anthropic/claude-sonnet-5.6",
+      }
+    ),
+    node(
+      "save",
+      "SaveDiagram",
+      { x: 600, y: 0 },
+      {
+        actionType: "Save Diagram",
+        diagramJson: "{{@draw:DrawArchitecture.diagram}}",
+      }
+    ),
+  ],
+  edges: [edge("webhook", "draw"), edge("draw", "save")],
+};
+
 /**
  * Chooses the connection of each step that needs one, when there is exactly
  * one of that type. The user chooses the others in the editor.
@@ -277,4 +308,23 @@ export function getTicketExamples(
 
 export function getInitializationExample(connections: Connection[]) {
   return withConnections(INITIALIZE_PROJECT, connections);
+}
+
+export function getArchitectureExample(
+  connections: Connection[],
+  activeGroupId: string | null | undefined
+) {
+  return withConnections(
+    DRAW_ARCHITECTURE,
+    forGroup(connections, activeGroupId)
+  );
+}
+
+/** Whether every step that needs a connection has one */
+export function hasAllConnections({ nodes }: ExampleWorkflow): boolean {
+  return nodes.every(
+    ({ data }) =>
+      !findActionById(data.config?.actionType as string) ||
+      Boolean(data.config?.integrationId)
+  );
 }

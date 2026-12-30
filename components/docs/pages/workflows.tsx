@@ -1,4 +1,5 @@
 import {
+  AppLink,
   Bullets,
   Code,
   DocsLink,
@@ -88,6 +89,13 @@ export function WorkflowsPage() {
                 "Sets the status of a custom ticket or adds a comment to it.",
               ],
             },
+            {
+              id: "save-diagram",
+              cells: [
+                "Save Diagram",
+                "Adds a diagram from an earlier step to the Diagrams page.",
+              ],
+            },
           ]}
         />
         <p>
@@ -172,6 +180,32 @@ export function WorkflowsPage() {
             },
           ]}
         />
+      </Section>
+
+      <Section title="Draw the architecture of a repository">
+        <p>
+          Choose <strong>From a repository</strong> on the{" "}
+          <AppLink href="/diagrams">Diagrams</AppLink> page and enter a GitHub
+          or Bitbucket address. An agent reads the code, and the finished
+          diagram is added to the page, where owners and admins can change it.
+          It needs an AI Gateway connection with all of its fields.
+        </p>
+        <Bullets>
+          <li>
+            The first time, this adds the workflow{" "}
+            <strong>Draw architecture</strong> to your group. You can also start
+            it from a project page, or change it. For example, its Draw
+            Architecture step takes extra instructions.
+          </li>
+          <li>
+            Drawing a repository again adds a new diagram. The earlier ones stay
+            as they are, with your changes.
+          </li>
+          <li>
+            The agent chooses what to show, so check the diagram before you rely
+            on it.
+          </li>
+        </Bullets>
       </Section>
 
       <Section title="Share, copy and export">

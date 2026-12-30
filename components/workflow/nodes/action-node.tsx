@@ -12,6 +12,7 @@ import {
   Hand,
   ListTree,
   Ticket,
+  Waypoints,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -81,6 +82,7 @@ const SYSTEM_ACTION_LABELS: Record<string, string> = {
   Condition: "Condition",
   "Data Mapper": "System",
   "Update Ticket": "System",
+  "Save Diagram": "System",
   "Execute Code": "System",
 };
 
@@ -141,6 +143,10 @@ const getProviderLogo = (actionType: string) => {
       return <ListTree className="size-12 text-teal-300" strokeWidth={1.5} />;
     case "Update Ticket":
       return <Ticket className="size-12 text-sky-300" strokeWidth={1.5} />;
+    case "Save Diagram":
+      return (
+        <Waypoints className="size-12 text-violet-300" strokeWidth={1.5} />
+      );
     default:
       // Not a system action, continue to check plugin registry
       break;

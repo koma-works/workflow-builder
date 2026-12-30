@@ -312,6 +312,10 @@ const SYSTEM_STEP_INFO: Record<
     functionName: "updateTicketStep",
     importPath: "./steps/update-ticket-step",
   },
+  "Save Diagram": {
+    functionName: "saveDiagramStep",
+    importPath: "./steps/save-diagram-step",
+  },
 };
 
 /**
