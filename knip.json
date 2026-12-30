@@ -1,4 +1,4 @@
 {
-  "ignore": ["lib/next-boilerplate/**"],
+  "ignore": ["lib/next-boilerplate/**", "desktop/**"],
   "ignoreDependencies": []
 }

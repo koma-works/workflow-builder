@@ -26,8 +26,9 @@ import {
 } from "@/components/ui/collapsible";
 import { SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { useAgentChat, useStickToEnd } from "@/hooks/use-agent-chat";
+import { useAgentChat } from "@/hooks/use-agent-chat";
 import { useIsReadOnlyMember } from "@/hooks/use-is-read-only-member";
+import { useStickToEnd } from "@/hooks/use-stick-to-end";
 import { isWorking } from "@/lib/agent/agent-chat-store";
 import { type Autonomy, parseFailure } from "@/lib/agent/agent-shared";
 import { collectSources } from "@/lib/agent/cite";

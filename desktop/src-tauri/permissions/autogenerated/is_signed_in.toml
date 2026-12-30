@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-is-signed-in"
+description = "Enables the is_signed_in command without any pre-configured scope."
+commands.allow = ["is_signed_in"]
+
+[[permission]]
+identifier = "deny-is-signed-in"
+description = "Denies the is_signed_in command without any pre-configured scope."
+commands.deny = ["is_signed_in"]

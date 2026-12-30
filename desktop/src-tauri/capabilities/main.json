@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "What the app's own window may do. No website gets any of this.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-get-setup",
+    "allow-choose-folder",
+    "allow-trust-folder",
+    "allow-save-key",
+    "allow-remove-key",
+    "allow-start-chat",
+    "allow-send-to-helper",
+    "allow-open-page",
+    "allow-is-signed-in",
+    "allow-sign-in",
+    "allow-cancel-sign-in",
+    "allow-sign-out",
+    "allow-read-builder"
+  ]
+}
