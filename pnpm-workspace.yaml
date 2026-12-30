@@ -1,4 +1,5 @@
 ignoreWorkspaceRootCheck: true
+minimumReleaseAge: 1440 # 24 hours
 packages:
   - '.'
   - 'packages/*'
