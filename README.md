@@ -223,7 +223,7 @@ This isn't set up or tested here. Outside Vercel, the Workflow SDK needs its own
 
 ## Desktop app (Mac, first version)
 
-The app in `desktop/` lets Claude work in a folder on your own computer. It reads files there freely and asks you before each edit, command and web request. It is a chat of its own: it doesn't know your workflows yet, and the web app doesn't change.
+The app in `desktop/` lets Claude work in a folder on your own computer. It reads files there freely and asks you before each edit, command and web request. It is a chat of its own: it doesn't know your workflows yet, and the web app doesn't change. Under **Tickets** it shows your Jira tickets.
 
 You need Rust, Xcode's command line tools and an [Anthropic API key](https://platform.claude.com). Run `pnpm install` in this folder first, because the app uses the web app's components.
 
@@ -231,11 +231,12 @@ You need Rust, Xcode's command line tools and an [Anthropic API key](https://pla
 cd desktop && pnpm install && pnpm build
 ```
 
-The app is then in `desktop/src-tauri/target/release/bundle/macos/`. While you change it, use `pnpm dev`. `pnpm test` checks the approvals against a fake Claude API, without a key.
+The app is then in `desktop/src-tauri/target/release/bundle/macos/`. While you change it, use `pnpm dev`. `pnpm test` checks the approvals and the tickets against a fake Claude API and a fake workflow builder, without a key or an account.
 
 - **Your key** is kept in the macOS Keychain. What Claude reads goes to Anthropic, not through the workflow builder's server, and is billed to your key.
 - **Commands** that you allow run as you, so they can also change things outside the folder.
 - **Claude settings** of a project and of your own Claude Code (hooks, MCP servers, permission rules) aren't used.
+- **Tickets** come from the workflow builder in `brand/config.ts`. Each person signs in to it once in their browser, and sees the tickets of the group they work in there, read with the Jira connection of that group. The app can only read. Its sign-in is kept in the Keychain, and can be ended in the app or in the web app under Connected Apps.
 - **Sharing:** the app isn't signed, so macOS blocks it on other computers. It is built for the kind of processor it was built on. After you build it again, macOS asks if the new build may read the saved key.
 - **In a fork,** change the name and identifier in `desktop/src-tauri/tauri.conf.json`, and the icons next to it.
 

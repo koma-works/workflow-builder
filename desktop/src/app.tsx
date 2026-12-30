@@ -1,4 +1,11 @@
-import { ExternalLink, FolderOpen, KeyRound, SquarePen } from "lucide-react";
+import {
+  ExternalLink,
+  FolderOpen,
+  KeyRound,
+  MessageSquare,
+  SquarePen,
+  Ticket,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { brand } from "@/brand/config";
 import {
@@ -18,6 +25,9 @@ import { backend, type Setup } from "./backend";
 import { chat, useChat } from "./chat-store";
 import { ChatView } from "./chat-view";
 import { FolderScreen, KeyScreen, TrustScreen } from "./setup-screens";
+import { TicketsView } from "./tickets-view";
+
+type View = "chat" | "tickets";
 
 function RemoveKeyButton({ onRemove }: { onRemove: () => void }) {
   return (
@@ -47,19 +57,44 @@ function RemoveKeyButton({ onRemove }: { onRemove: () => void }) {
 
 function Header({
   setup,
+  view,
+  onViewChange,
   onChooseFolder,
   onRemoveKey,
 }: {
   setup: Setup;
+  view: View;
+  onViewChange: (view: View) => void;
   onChooseFolder: () => void;
   onRemoveKey: () => void;
 }) {
   const { messages } = useChat();
+  const isChat = view === "chat";
   return (
     <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
-      {setup.folder && (
+      <nav className="mr-auto flex gap-1">
         <Button
-          className="mr-auto max-w-full"
+          aria-current={isChat ? "page" : undefined}
+          onClick={() => onViewChange("chat")}
+          size="sm"
+          variant={isChat ? "secondary" : "ghost"}
+        >
+          <MessageSquare />
+          Chat
+        </Button>
+        <Button
+          aria-current={isChat ? undefined : "page"}
+          onClick={() => onViewChange("tickets")}
+          size="sm"
+          variant={isChat ? "ghost" : "secondary"}
+        >
+          <Ticket />
+          Tickets
+        </Button>
+      </nav>
+      {isChat && setup.folder && (
+        <Button
+          className="max-w-full"
           onClick={onChooseFolder}
           size="sm"
           title={`${setup.folder.path}. Click to open another folder`}
@@ -69,15 +104,15 @@ function Header({
           <span className="truncate">{setup.folder.name}</span>
         </Button>
       )}
-      {messages.length > 0 && (
+      {isChat && messages.length > 0 && (
         <Button onClick={chat.reset} size="sm" variant="ghost">
           <SquarePen />
           New chat
         </Button>
       )}
-      {setup.hasKey && <RemoveKeyButton onRemove={onRemoveKey} />}
+      {isChat && setup.hasKey && <RemoveKeyButton onRemove={onRemoveKey} />}
       <Button
-        onClick={() => backend.openBuilder(brand.url)}
+        onClick={() => backend.openPage(brand.url)}
         size="sm"
         title="Opens in your browser"
         variant="ghost"
@@ -92,6 +127,7 @@ function Header({
 export function App() {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [error, setError] = useState("");
+  const [view, setView] = useState<View>("chat");
 
   const run = useCallback(async (action: () => Promise<Setup>) => {
     try {
@@ -145,7 +181,9 @@ export function App() {
         <Header
           onChooseFolder={chooseFolder}
           onRemoveKey={removeKey}
+          onViewChange={setView}
           setup={setup}
+          view={view}
         />
       )}
       {error && (
@@ -153,7 +191,13 @@ export function App() {
           {error}
         </p>
       )}
-      {setup && getScreen(setup)}
+      {setup && (
+        // Stays there, so that a message being written is kept
+        <div className={view === "chat" ? "contents" : "hidden"}>
+          {getScreen(setup)}
+        </div>
+      )}
+      {setup && view === "tickets" && <TicketsView />}
     </div>
   );
 }

@@ -4,7 +4,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Folder } from "./backend";
 
-function Screen({ title, children }: { title: string; children: ReactNode }) {
+export function Screen({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <main className="flex flex-1 items-center justify-center overflow-y-auto p-6">
       <div className="w-full max-w-md space-y-4 text-sm">

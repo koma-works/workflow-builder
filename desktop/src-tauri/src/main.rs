@@ -1,15 +1,20 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod builder;
 mod helper;
 mod keychain;
 mod settings;
 
+use builder::{Answer, Session};
 use helper::Helper;
 use serde::Serialize;
 use serde_json::Value;
 use settings::Settings;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{
+    atomic::{AtomicU32, Ordering},
+    Mutex,
+};
 use tauri::{ipc::Channel, AppHandle, Manager, RunEvent, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -19,6 +24,11 @@ use tauri_plugin_dialog::DialogExt;
 struct AppState {
     settings: Mutex<Settings>,
     helper: Mutex<Option<Helper>>,
+    /// Session at the workflow builder. Locked while it is renewed, because
+    /// each refresh token works only once
+    session: Mutex<Option<Session>>,
+    /// Goes up when a sign-in starts or is cancelled, which ends the one before
+    sign_in: AtomicU32,
 }
 
 #[derive(Serialize)]
@@ -51,7 +61,7 @@ fn describe_setup(app: &AppHandle, settings: &Settings) -> Result<Setup, String>
     });
     Ok(Setup {
         folder,
-        has_key: keychain::read(&app.config().identifier)?.is_some(),
+        has_key: keychain::read(&app.config().identifier, keychain::API_KEY)?.is_some(),
     })
 }
 
@@ -94,14 +104,14 @@ fn save_key(app: AppHandle, state: State<AppState>, key: String) -> Result<Setup
     if key.is_empty() {
         return Err("Paste a key first".into());
     }
-    keychain::save(&app.config().identifier, key)?;
+    keychain::save(&app.config().identifier, keychain::API_KEY, key)?;
     describe_setup(&app, &state.settings.lock().unwrap())
 }
 
 #[tauri::command(async)]
 fn remove_key(app: AppHandle, state: State<AppState>) -> Result<Setup, String> {
     stop_helper(&state);
-    keychain::remove(&app.config().identifier)?;
+    keychain::remove(&app.config().identifier, keychain::API_KEY)?;
     describe_setup(&app, &state.settings.lock().unwrap())
 }
 
@@ -120,7 +130,8 @@ fn start_chat(
             .filter(|path| settings.is_trusted(path))
             .ok_or("Open a folder first")?
     };
-    let key = keychain::read(&app.config().identifier)?.ok_or("Add an API key first")?;
+    let key = keychain::read(&app.config().identifier, keychain::API_KEY)?
+        .ok_or("Add an API key first")?;
     let config: &Path = &app.path().app_data_dir().map_err(to_text)?.join("claude");
     let mut current = state.helper.lock().unwrap();
     current.take();
@@ -139,17 +150,145 @@ fn send_to_helper(state: State<AppState>, message: Value) -> Result<(), String> 
         .send(&message)
 }
 
-/// Opens the workflow builder in the browser, where the person is signed in
+/// Opens a page in the browser, where the person is signed in
 #[tauri::command(async)]
-fn open_builder(url: String) -> Result<(), String> {
+fn open_page(url: String) -> Result<(), String> {
     if !url.starts_with("https://") {
         return Err("Only https addresses can be opened".into());
     }
+    open_in_browser(&url)
+}
+
+fn open_in_browser(url: &str) -> Result<(), String> {
     std::process::Command::new("/usr/bin/open")
         .arg(url)
         .status()
         .map(|_| ())
         .map_err(to_text)
+}
+
+/// Reads the session from the Keychain the first time
+fn load_session(app: &AppHandle, session: &mut Option<Session>) -> Result<(), String> {
+    if session.is_none() {
+        *session = keychain::read(&app.config().identifier, keychain::BUILDER_SESSION)?
+            .and_then(|text| serde_json::from_str(&text).ok());
+    }
+    Ok(())
+}
+
+fn save_session(
+    app: &AppHandle,
+    current: &mut Option<Session>,
+    session: Option<Session>,
+) -> Result<(), String> {
+    let service = &app.config().identifier;
+    match &session {
+        Some(session) => {
+            let text = serde_json::to_string(session).map_err(to_text)?;
+            keychain::save(service, keychain::BUILDER_SESSION, &text)?;
+        }
+        None => keychain::remove(service, keychain::BUILDER_SESSION)?,
+    }
+    *current = session;
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn is_signed_in(app: AppHandle, state: State<AppState>) -> Result<bool, String> {
+    let mut session = state.session.lock().unwrap();
+    load_session(&app, &mut session)?;
+    Ok(session.is_some())
+}
+
+/// Opens the browser, and answers when the person is done there
+#[tauri::command(async)]
+fn sign_in(app: AppHandle, state: State<AppState>, builder_url: String) -> Result<(), String> {
+    let number = state.sign_in.fetch_add(1, Ordering::SeqCst) + 1;
+    // Lets a debug build use the server in test/fake-builder.mjs
+    let test_url = std::env::var("BUILDER_URL")
+        .ok()
+        .filter(|_| cfg!(debug_assertions));
+    let session = builder::sign_in(
+        &test_url.unwrap_or(builder_url),
+        app.config()
+            .product_name
+            .as_deref()
+            .unwrap_or("Desktop app"),
+        open_in_browser,
+        || state.sign_in.load(Ordering::SeqCst) != number,
+    )?;
+    save_session(&app, &mut state.session.lock().unwrap(), Some(session))
+}
+
+#[tauri::command]
+fn cancel_sign_in(state: State<AppState>) {
+    state.sign_in.fetch_add(1, Ordering::SeqCst);
+}
+
+#[tauri::command(async)]
+fn sign_out(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    let mut current = state.session.lock().unwrap();
+    load_session(&app, &mut current)?;
+    let ended = current.clone();
+    save_session(&app, &mut current, None)?;
+    drop(current);
+    if let Some(session) = ended {
+        session.revoke();
+    }
+    Ok(())
+}
+
+/// Renews the session unless another call just did. None when it has ended
+fn renew_session(
+    app: &AppHandle,
+    state: &AppState,
+    used: &Session,
+) -> Result<Option<Session>, String> {
+    let mut current = state.session.lock().unwrap();
+    if current.as_ref() == Some(used) {
+        let mut session = used.clone();
+        let next = session.renew()?.then_some(session);
+        save_session(app, &mut current, next)?;
+    }
+    Ok(current.clone())
+}
+
+/// Reads from the workflow builder. None when the person has to sign in
+#[tauri::command(async)]
+fn read_builder(
+    app: AppHandle,
+    state: State<AppState>,
+    tool: String,
+    input: Value,
+) -> Result<Option<Value>, String> {
+    let session = {
+        let mut current = state.session.lock().unwrap();
+        load_session(&app, &mut current)?;
+        current.clone()
+    };
+    let Some(mut session) = session else {
+        return Ok(None);
+    };
+    if session.is_old() {
+        match renew_session(&app, &state, &session)? {
+            Some(renewed) => session = renewed,
+            None => return Ok(None),
+        }
+    }
+    if let Answer::Data(data) = session.call(&tool, &input)? {
+        return Ok(Some(data));
+    }
+    // The builder ended the token early, for example after a new sign-in key
+    let Some(session) = renew_session(&app, &state, &session)? else {
+        return Ok(None);
+    };
+    match session.call(&tool, &input)? {
+        Answer::Data(data) => Ok(Some(data)),
+        Answer::SignedOut => {
+            save_session(&app, &mut state.session.lock().unwrap(), None)?;
+            Ok(None)
+        }
+    }
 }
 
 /// macOS turns typed quotes into curly ones and "--" into a dash, which breaks
@@ -189,7 +328,12 @@ fn main() {
             remove_key,
             start_chat,
             send_to_helper,
-            open_builder
+            open_page,
+            is_signed_in,
+            sign_in,
+            cancel_sign_in,
+            sign_out,
+            read_builder
         ])
         .build(tauri::generate_context!())
         .expect("the app couldn't start")

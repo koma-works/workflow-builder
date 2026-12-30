@@ -11,6 +11,11 @@
     "allow-remove-key",
     "allow-start-chat",
     "allow-send-to-helper",
-    "allow-open-builder"
+    "allow-open-page",
+    "allow-is-signed-in",
+    "allow-sign-in",
+    "allow-cancel-sign-in",
+    "allow-sign-out",
+    "allow-read-builder"
   ]
 }
