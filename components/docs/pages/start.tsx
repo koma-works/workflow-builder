@@ -44,7 +44,7 @@ export function StartPage() {
                 <AppLink href="/projects" key="link">
                   Projects
                 </AppLink>,
-                "See Jira projects with their tickets and pull requests, link repositories, and start work.",
+                "See Jira and custom projects with their tickets and pull requests, link repositories, and start work.",
               ],
             },
             {
@@ -53,7 +53,16 @@ export function StartPage() {
                 <AppLink href="/tickets" key="link">
                   Tickets
                 </AppLink>,
-                "See the Jira tickets that are marked for agents, and have one checked before work starts.",
+                "See custom tickets and the Jira tickets that are marked for agents, and have one checked before work starts.",
+              ],
+            },
+            {
+              id: "diagrams",
+              cells: [
+                <AppLink href="/diagrams" key="link">
+                  Diagrams
+                </AppLink>,
+                "Draw diagrams like the ones in these docs, on a canvas or as JSON.",
               ],
             },
             {

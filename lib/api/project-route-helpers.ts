@@ -2,14 +2,17 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { resolveActiveGroupId } from "@/lib/db/groups";
+import { getCustomProject } from "@/lib/db/custom-projects";
+import { canCreateWorkflows, resolveActiveGroupId } from "@/lib/db/groups";
 import {
   listProjectConnections,
   type ProjectRef,
   type ProjectScope,
 } from "@/lib/db/projects";
+import type { CustomProject } from "@/lib/db/schema";
 import { getJiraSiteHost } from "@/lib/projects/jira";
 import { ProjectError } from "@/lib/projects/project-error";
+import { CUSTOM_SOURCE } from "@/lib/projects-shared";
 
 const PROJECT_KEY = /^[A-Z][A-Z0-9_]*$/;
 
@@ -19,6 +22,8 @@ export type ProjectAccess = {
   scope: ProjectScope;
   connectionId: string;
   project: ProjectRef;
+  /** Set when the project only exists in this app */
+  customProject?: CustomProject;
 };
 
 export async function requireProjectScope(
@@ -35,8 +40,22 @@ export async function requireProjectScope(
 }
 
 /**
+ * Custom projects and tickets follow the rule for workflows: members of a
+ * group can only look
+ */
+export async function requireEditor({ userId }: ProjectScope): Promise<void> {
+  if (!(await canCreateWorkflows(userId))) {
+    throw new ProjectError(
+      "Members can only view this group's custom projects and tickets. Ask a group owner or admin for access.",
+      403
+    );
+  }
+}
+
+/**
  * The project a request is about: its key from the path, and the Jira
- * connection from ?connection=, which must be one the user can use.
+ * connection from ?connection=, which must be one the user can use. For a
+ * custom project the connection is "custom".
  */
 export async function requireProject(
   request: Request,
@@ -45,6 +64,18 @@ export async function requireProject(
   const scope = await requireProjectScope(request);
   const projectKey = (await context.params).projectId.toUpperCase();
   const connectionId = new URL(request.url).searchParams.get("connection");
+  if (connectionId === CUSTOM_SOURCE) {
+    const customProject = await getCustomProject(scope, projectKey);
+    if (!customProject) {
+      throw new ProjectError("Project not found", 404);
+    }
+    return {
+      scope,
+      connectionId,
+      project: { site: CUSTOM_SOURCE, projectKey },
+      customProject,
+    };
+  }
   const connections = await listProjectConnections(scope, ["jira"]);
   if (
     !(
@@ -57,6 +88,19 @@ export async function requireProject(
   }
   const site = await getJiraSiteHost(connectionId);
   return { scope, connectionId, project: { site, projectKey } };
+}
+
+/** The custom project a request wants to change */
+export async function requireEditableProject(
+  request: Request,
+  context: RouteContext
+): Promise<CustomProject> {
+  const { scope, customProject } = await requireProject(request, context);
+  if (!customProject) {
+    throw new ProjectError("Change Jira projects in Jira", 400);
+  }
+  await requireEditor(scope);
+  return customProject;
 }
 
 /** Runs a route, and turns its errors into responses */

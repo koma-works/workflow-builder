@@ -308,6 +308,10 @@ const SYSTEM_STEP_INFO: Record<
     functionName: "dataMapperStep",
     importPath: "./steps/data-mapper-step",
   },
+  "Update Ticket": {
+    functionName: "updateTicketStep",
+    importPath: "./steps/update-ticket-step",
+  },
 };
 
 /**

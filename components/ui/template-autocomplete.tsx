@@ -146,6 +146,14 @@ const getCommonFields = (node: WorkflowNode) => {
     ];
   }
 
+  if (actionType === "Update Ticket") {
+    return [
+      { field: "key", description: "Ticket key" },
+      { field: "status", description: "Status after the update" },
+      { field: "url", description: "Path of the ticket in this app" },
+    ];
+  }
+
   // AI Gateway generate-text has dynamic output based on format/schema
   if (isActionType(actionType, "Generate Text", "ai-gateway/generate-text")) {
     const aiFormat = node.data.config?.aiFormat as string | undefined;

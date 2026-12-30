@@ -1,9 +1,9 @@
 import "server-only";
 
 import { saveJiraTicket } from "@/lib/db/tickets";
+import { readJiraTicket } from "@/lib/projects/jira";
 import { type StepInput, withStepLogging } from "@/lib/steps/step-handler";
 import { getErrorMessage } from "@/lib/utils";
-import { getJiraIssueStep } from "./get-jira-issue";
 
 type SaveJiraTicketResult =
   | {
@@ -39,42 +39,19 @@ async function saveTicket({
       error: { message: "Choose a Jira connection for this step" },
     };
   }
-  const result = await getJiraIssueStep({ issueKey, integrationId, requiredLabels: null });
-  if (!result.success) {
-    return result;
-  }
-
-  const issue = result.data;
-  const projectKey = issue.projectKey ?? issue.key.split("-")[0];
-  const projectName = issue.projectName ?? projectKey;
   try {
-    const { isNew } = await saveJiraTicket(integrationId, {
-      jiraSite: new URL(issue.url).host.toLowerCase(),
-      issueId: issue.id,
-      ticketKey: issue.key,
-      projectKey,
-      projectName,
-      summary: issue.summary,
-      description: issue.description,
-      status: issue.status ?? null,
-      statusCategory: issue.statusCategory ?? null,
-      issueType: issue.issueType ?? null,
-      priority: issue.priority ?? null,
-      assignee: issue.assignee ?? null,
-      labels: issue.labels,
-      url: issue.url,
-      jiraUpdatedAt: issue.updated ? new Date(issue.updated) : new Date(),
-    });
+    const ticket = await readJiraTicket(integrationId, issueKey);
+    const { isNew } = await saveJiraTicket(integrationId, ticket);
     return {
       success: true,
       data: {
-        key: issue.key,
-        summary: issue.summary,
-        status: issue.status,
-        projectKey,
-        projectName,
+        key: ticket.ticketKey,
+        summary: ticket.summary,
+        status: ticket.status ?? undefined,
+        projectKey: ticket.projectKey,
+        projectName: ticket.projectName,
         isNew,
-        url: issue.url,
+        url: ticket.url,
       },
     };
   } catch (error) {

@@ -14,10 +14,10 @@ export function ProjectsAndTicketsPage() {
     <DocsPage slug="projects-and-tickets">
       <Section title="Projects">
         <p>
-          <AppLink href="/projects">Projects</AppLink> lists the Jira projects
-          that your group's Jira connection can see. A project page has its
-          tickets, the pull requests of its linked repositories, and the
-          repositories themselves.
+          <AppLink href="/projects">Projects</AppLink> lists your group's custom
+          projects and its Jira projects. A project page has its tickets, the
+          pull requests of its linked repositories, and the repositories
+          themselves.
         </p>
         <Bullets>
           <li>
@@ -57,6 +57,37 @@ export function ProjectsAndTicketsPage() {
           </li>
           <li>
             A group sees a ticket only while its Jira connection can open it.
+          </li>
+          <li>
+            <strong>Sync</strong> gets the newest title, description, labels and
+            status from Jira right away. A ticket that lost its label is updated
+            but stays until Jira reports its next change.
+          </li>
+        </Bullets>
+      </Section>
+
+      <Section title="Work that isn't in Jira">
+        <p>
+          Choose <strong>New project</strong> on the Projects page to make a
+          custom project. It has its own tickets, and you link repositories to
+          it like to a Jira project. Its tickets are also on the Tickets page,
+          marked Custom.
+        </p>
+        <Bullets>
+          <li>
+            Start and Validate work the same, but steps that read or change Jira
+            fail for a custom ticket. Use the ticket's title and description
+            from the trigger instead.
+          </li>
+          <li>
+            The step <strong>Update Ticket</strong> sets the status of a custom
+            ticket and adds a comment. Give it the trigger's{" "}
+            <Code>ticket_url</Code>.
+          </li>
+          <li>
+            For a workflow that handles both, add the field{" "}
+            <Code>ticket_source</Code> to the trigger. It is <Code>jira</Code>{" "}
+            or <Code>custom</Code>, and a Condition can check it.
           </li>
         </Bullets>
       </Section>

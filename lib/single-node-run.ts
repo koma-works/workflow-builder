@@ -81,6 +81,15 @@ const SYSTEM_ACTION_FIELDS: Record<string, ActionConfigFieldBase[]> = {
       required: true,
     },
   ],
+  "Update Ticket": [
+    {
+      key: "ticketReference",
+      label: "Ticket",
+      type: "template-input",
+      required: true,
+    },
+    { key: "ticketComment", label: "Comment", type: "template-textarea" },
+  ],
 };
 
 function isBlank(value: unknown): boolean {

@@ -1,5 +1,6 @@
 import { requireProject, respond } from "@/lib/api/project-route-helpers";
-import { listTicketRuns } from "@/lib/db/projects";
+import { listCustomTicketIds } from "@/lib/db/custom-projects";
+import { listCustomTicketRuns, listTicketRuns } from "@/lib/db/projects";
 
 /**
  * GET /api/projects/[projectId]/runs?connection=
@@ -11,7 +12,15 @@ export function GET(
   context: { params: Promise<{ projectId: string }> }
 ) {
   return respond(async () => {
-    const { scope, project } = await requireProject(request, context);
-    return listTicketRuns(scope.userId, project);
+    const { scope, project, customProject } = await requireProject(
+      request,
+      context
+    );
+    return customProject
+      ? listCustomTicketRuns(
+          scope.userId,
+          await listCustomTicketIds(customProject.id)
+        )
+      : listTicketRuns(scope.userId, project);
   });
 }

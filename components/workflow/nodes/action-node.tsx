@@ -11,6 +11,7 @@ import {
   GitBranch,
   Hand,
   ListTree,
+  Ticket,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -79,6 +80,7 @@ const SYSTEM_ACTION_LABELS: Record<string, string> = {
   "Database Query": "Database",
   Condition: "Condition",
   "Data Mapper": "System",
+  "Update Ticket": "System",
   "Execute Code": "System",
 };
 
@@ -137,6 +139,8 @@ const getProviderLogo = (actionType: string) => {
       return <GitBranch className="size-12 text-pink-300" strokeWidth={1.5} />;
     case "Data Mapper":
       return <ListTree className="size-12 text-teal-300" strokeWidth={1.5} />;
+    case "Update Ticket":
+      return <Ticket className="size-12 text-sky-300" strokeWidth={1.5} />;
     default:
       // Not a system action, continue to check plugin registry
       break;

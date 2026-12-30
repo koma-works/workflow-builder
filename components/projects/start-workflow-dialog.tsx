@@ -25,11 +25,12 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useLoad } from "@/hooks/use-load";
 import { api, type SavedWorkflow } from "@/lib/api-client";
-import type {
-  Project,
-  ProjectRepositoryInfo,
-  Ticket,
-  TicketRun,
+import {
+  isCustomProject,
+  type Project,
+  type ProjectRepositoryInfo,
+  type Ticket,
+  type TicketRun,
 } from "@/lib/projects-shared";
 import {
   buildPayload,
@@ -38,6 +39,7 @@ import {
   getWebhookFields,
   hasWebhookTrigger,
   isRepositoryField,
+  needsJiraTicket,
   needsTicket,
   startsCodingAgent,
   usesOneRepository,
@@ -66,11 +68,19 @@ type StartWorkflowDialogProps = {
  */
 async function loadWebhookWorkflows(
   hasTicket: boolean,
-  isValidation: boolean
+  isValidation: boolean,
+  isCustom: boolean
 ): Promise<SavedWorkflow[]> {
-  const workflows = (await api.workflow.getAll()).filter(
-    ({ nodes, canEdit }) => canEdit !== false && hasWebhookTrigger(nodes)
-  );
+  const workflows = (await api.workflow.getAll())
+    .filter(
+      ({ nodes, canEdit }) => canEdit !== false && hasWebhookTrigger(nodes)
+    )
+    // Those that likely fail for a custom ticket come last
+    .sort((a, b) =>
+      isCustom
+        ? Number(needsJiraTicket(a.nodes)) - Number(needsJiraTicket(b.nodes))
+        : 0
+    );
   if (isValidation) {
     return workflows
       .filter(({ nodes }) => validatesTicket(nodes))
@@ -202,6 +212,13 @@ function StartWorkflowForm({
           </SelectContent>
         </Select>
       </div>
+      {ticket && isCustomProject(project) && needsJiraTicket(workflow.nodes) && (
+        <p className="rounded-lg border border-warning/50 px-4 py-2 text-sm">
+          This workflow has Jira steps, which fail for a custom ticket. Use a
+          workflow without them, or add the field ticket_source to its trigger
+          and skip them when it is custom.
+        </p>
+      )}
       {isValidation && startsCodingAgent(workflow.nodes) && (
         <p className="rounded-lg border border-warning/50 px-4 py-2 text-sm">
           This workflow also has a coding agent, so it can go on to change code.
@@ -269,7 +286,11 @@ function StartWorkflowForm({
 export function StartWorkflowDialog(props: StartWorkflowDialogProps) {
   const { project, ticket, isValidation = false, onClose } = props;
   const { data, error, isLoading, reload } = useLoad("", () =>
-    loadWebhookWorkflows(ticket !== undefined, isValidation)
+    loadWebhookWorkflows(
+      ticket !== undefined,
+      isValidation,
+      ticket !== undefined && isCustomProject(project)
+    )
   );
 
   const renderContent = () => {

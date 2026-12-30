@@ -17,6 +17,7 @@ import { CURRENT_WORKFLOW_NAME } from "../constants";
 import type { GroupRole } from "../groups-shared";
 import { db } from "./index";
 import {
+  diagrams,
   groupMembers,
   groups,
   integrationGroups,
@@ -420,6 +421,32 @@ export function editableWorkflowCondition(userId: string): SQL {
 export async function canCreateWorkflows(userId: string): Promise<boolean> {
   const groupId = await resolveActiveGroupId(userId);
   return !groupId || canManageGroup(await getMembership(groupId, userId));
+}
+
+/**
+ * SQL condition: the user can open the diagram, because it belongs to one of
+ * their groups, or to no group and they created it.
+ */
+export function accessibleDiagramCondition(userId: string): SQL {
+  const memberOf = db
+    .select({ id: groupMembers.groupId })
+    .from(groupMembers)
+    .where(eq(groupMembers.userId, userId));
+  return or(
+    inArray(diagrams.groupId, memberOf),
+    and(isNull(diagrams.groupId), eq(diagrams.userId, userId))
+  ) as SQL;
+}
+
+/**
+ * SQL condition: the user may change the diagram. Same rule as for workflows:
+ * in a group that takes an owner or admin, otherwise its creator.
+ */
+export function editableDiagramCondition(userId: string): SQL {
+  return or(
+    inArray(diagrams.groupId, managedGroupIdsQuery(userId)),
+    and(isNull(diagrams.groupId), eq(diagrams.userId, userId))
+  ) as SQL;
 }
 
 /** What someone who can see a workflow may do with it */

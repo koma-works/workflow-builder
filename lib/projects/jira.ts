@@ -1,7 +1,9 @@
 import "server-only";
 
 import { fetchCredentials } from "@/lib/credential-fetcher";
+import type { NewJiraTicket } from "@/lib/db/schema";
 import type { Project, ProjectTickets } from "@/lib/projects-shared";
+import { getJiraIssueStep } from "@/plugins/jira/steps/get-jira-issue";
 import { searchJiraIssuesStep } from "@/plugins/jira/steps/search-jira-issues";
 import { ProjectError } from "./project-error";
 
@@ -115,6 +117,39 @@ export async function findTicketId(
     throw new ProjectError(`Jira answered HTTP ${response.status}`);
   }
   return ((await response.json()) as { id: string }).id;
+}
+
+/** Reads a ticket, by its key or Jira's own ID, in the form it is saved in */
+export async function readJiraTicket(
+  connectionId: string,
+  issueKey: string
+): Promise<NewJiraTicket> {
+  const result = await getJiraIssueStep({
+    issueKey,
+    integrationId: connectionId,
+  });
+  if (!result.success) {
+    throw new ProjectError(result.error.message);
+  }
+  const issue = result.data;
+  const projectKey = issue.projectKey ?? issue.key.split("-")[0];
+  return {
+    jiraSite: new URL(issue.url).host.toLowerCase(),
+    issueId: issue.id,
+    ticketKey: issue.key,
+    projectKey,
+    projectName: issue.projectName ?? projectKey,
+    summary: issue.summary,
+    description: issue.description,
+    status: issue.status ?? null,
+    statusCategory: issue.statusCategory ?? null,
+    issueType: issue.issueType ?? null,
+    priority: issue.priority ?? null,
+    assignee: issue.assignee ?? null,
+    labels: issue.labels,
+    url: issue.url,
+    jiraUpdatedAt: issue.updated ? new Date(issue.updated) : new Date(),
+  };
 }
 
 export async function listJiraProjects(

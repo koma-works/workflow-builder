@@ -78,6 +78,20 @@
       "when": 1798257632800,
       "tag": "0010_shared_jira_tickets",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798594032567,
+      "tag": "0011_dashing_synch",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798596788369,
+      "tag": "0012_custom_projects",
+      "breakpoints": true
     }
   ]
 }

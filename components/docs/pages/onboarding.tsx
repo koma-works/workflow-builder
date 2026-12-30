@@ -1,4 +1,4 @@
-import { projectOnboardingDiagram } from "@/components/architecture-diagram/project-onboarding";
+import { projectOnboardingDiagram } from "@/components/diagrams/built-in-diagrams";
 import { EXAMPLE_LABEL } from "@/lib/workflow-examples";
 import { DiagramFigure } from "../diagram-figure";
 import {
@@ -30,8 +30,9 @@ export function OnboardingPage() {
           </li>
           <li>
             Open <AppLink href="/projects">Projects</AppLink> and choose the
-            project. Projects come straight from Jira, so there is nothing to
-            create.
+            project. Jira projects come straight from Jira, so there is nothing
+            to create. For work that isn't in Jira, choose{" "}
+            <strong>New project</strong>.
           </li>
           <li>
             If you see <strong>Add workflow</strong> below the repositories,

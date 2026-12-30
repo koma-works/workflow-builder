@@ -9,7 +9,8 @@ import {
   listTicketConnections,
   SAVE_TICKET_ACTION,
 } from "@/lib/db/tickets";
-import { findTicketId, getJiraSiteHost } from "@/lib/projects/jira";
+import { getJiraSiteHost } from "@/lib/projects/jira";
+import { type Access, checkAccess } from "@/lib/projects/ticket-access";
 import { hasWebhookTrigger } from "@/lib/ticket-launch";
 import type { WorkflowNode } from "@/lib/workflow-store";
 import { startWebhookRun } from "./start-run";
@@ -18,11 +19,6 @@ import { WebhookError } from "./webhook-error";
 const TICKET_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
 
 type ChangedTicket = { site: string; key: string; url: string };
-
-/** What a connection gets from Jira: "unknown" when Jira gave no answer */
-type Access =
-  | { state: "open"; issueId: string }
-  | { state: "closed" | "unknown" };
 
 function parseTicket(body: unknown): ChangedTicket {
   const { ticket_id: id, ticket_url: url } = (body ?? {}) as Record<
@@ -50,19 +46,6 @@ async function filterBySite(
     connectionIds.map((id) => getJiraSiteHost(id).catch(() => null))
   );
   return connectionIds.filter((_, index) => hosts[index] === site);
-}
-
-async function checkAccess(
-  connectionId: string,
-  ticketKey: string
-): Promise<Access> {
-  try {
-    const issueId = await findTicketId(connectionId, ticketKey);
-    return issueId ? { state: "open", issueId } : { state: "closed" };
-  } catch (error) {
-    console.error("[Jira webhook] Could not check a connection:", error);
-    return { state: "unknown" };
-  }
 }
 
 /** The connections that the workflow saves tickets with */

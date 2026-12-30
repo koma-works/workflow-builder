@@ -8,7 +8,13 @@ import {
   type ProjectField,
   parseWebhookSchema,
 } from "./project-fields";
-import type { Project, ProjectRepositoryInfo, Ticket } from "./projects-shared";
+import {
+  CUSTOM_SOURCE,
+  isCustomProject,
+  type Project,
+  type ProjectRepositoryInfo,
+  type Ticket,
+} from "./projects-shared";
 import type { WorkflowNode } from "./workflow-store";
 
 export type WebhookField = {
@@ -72,6 +78,23 @@ export function initializesRepository(nodes: WorkflowNode[]): boolean {
   );
 }
 
+/**
+ * Whether the workflow has Jira steps and no ticket_source field to skip them
+ * by, so it likely fails for a custom ticket
+ */
+export function needsJiraTicket(nodes: WorkflowNode[]): boolean {
+  return (
+    nodes.some(
+      ({ data }) =>
+        data.enabled !== false &&
+        String(data.config?.actionType).startsWith("jira/")
+    ) &&
+    !getWebhookFields(nodes).some(
+      ({ name }) => getProjectField(name) === "ticket_source"
+    )
+  );
+}
+
 export function startsCodingAgent(nodes: WorkflowNode[]): boolean {
   return hasAction(
     nodes,
@@ -109,7 +132,9 @@ export function getLaunchValues({
       ticket_id: ticket.key,
       ticket_title: ticket.summary,
       ticket_description: ticket.description,
-      ticket_url: ticket.url,
+      // A custom ticket has a path in this app
+      ticket_url: new URL(ticket.url, window.location.origin).href,
+      ticket_source: isCustomProject(project) ? CUSTOM_SOURCE : "jira",
     }),
     project_key: project.key,
     repository_url: repository?.url ?? "",
@@ -196,9 +221,12 @@ export function buildPayload(
       payload[field.name] = parseValue(field, value);
     }
   }
-  // Runs are matched to their ticket by this value
+  // Runs are matched to their ticket by these values
   if (launchValues.ticket_id) {
     payload.ticket_id = launchValues.ticket_id;
+  }
+  if (launchValues.ticket_source === CUSTOM_SOURCE) {
+    payload.ticket_url = launchValues.ticket_url;
   }
   return payload;
 }

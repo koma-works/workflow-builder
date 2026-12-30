@@ -1,6 +1,7 @@
 ignoreWorkspaceRootCheck: true
 packages:
   - '.'
+  - 'packages/*'
 # pnpm 11+ blocks dependency build scripts unless they are approved here.
 # Without this, `pnpm install` fails on Vercel with ERR_PNPM_IGNORED_BUILDS.
 allowBuilds:

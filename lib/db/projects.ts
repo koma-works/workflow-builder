@@ -45,7 +45,7 @@ const SAVE_KNOWLEDGE_STEPS = [
 /** Who is asking, and the group they are working in */
 export type ProjectScope = { userId: string; activeGroupId: string | null };
 
-/** A Jira project, identified by its site and key */
+/** A project, identified by its site and key. The site can be "custom". */
 export type ProjectRef = { site: string; projectKey: string };
 
 /** Connections of the given types that can be used in the active group */
@@ -193,6 +193,23 @@ export async function unlinkRepository(
   return deleted.length > 0;
 }
 
+const ticketKey = sql<string>`${workflowExecutions.input} ->> 'ticket_id'`;
+const ticketUrl = sql<string>`${workflowExecutions.input} ->> 'ticket_url'`;
+
+/** The newest run of each custom ticket, matched by the ID in its address */
+export async function listCustomTicketRuns(
+  userId: string,
+  ticketIds: string[]
+): Promise<TicketRun[]> {
+  if (ticketIds.length === 0) {
+    return [];
+  }
+  return await queryTicketRuns(
+    userId,
+    inArray(sql`split_part(${ticketUrl}, '/tickets/', 2)`, ticketIds)
+  );
+}
+
 /**
  * The newest run of each ticket of a Jira site, for a whole project or for the
  * given tickets. A run belongs to a ticket when its input has that ticket_id,
@@ -203,8 +220,25 @@ export async function listTicketRuns(
   userId: string,
   { site, ...tickets }: ProjectRef | { site: string; ticketKeys: string[] }
 ): Promise<TicketRun[]> {
-  const ticketKey = sql<string>`${workflowExecutions.input} ->> 'ticket_id'`;
-  const ticketUrl = sql`${workflowExecutions.input} ->> 'ticket_url'`;
+  return await queryTicketRuns(
+    userId,
+    and(
+      "ticketKeys" in tickets
+        ? inArray(ticketKey, tickets.ticketKeys)
+        : sql`starts_with(${ticketKey}, ${`${tickets.projectKey}-`})`,
+      // Another Jira site can have a project with the same key
+      or(
+        sql`${ticketUrl} is null`,
+        sql`lower(split_part(${ticketUrl}, '/', 3)) = ${site}`
+      )
+    )
+  );
+}
+
+async function queryTicketRuns(
+  userId: string,
+  condition: SQL | undefined
+): Promise<TicketRun[]> {
   const rows = await db
     .selectDistinctOn([ticketKey], {
       ticketKey,
@@ -220,14 +254,7 @@ export async function listTicketRuns(
       and(
         accessibleWorkflowCondition(userId),
         not(savesTicketsCondition()),
-        "ticketKeys" in tickets
-          ? inArray(ticketKey, tickets.ticketKeys)
-          : sql`starts_with(${ticketKey}, ${`${tickets.projectKey}-`})`,
-        // Another Jira site can have a project with the same key
-        or(
-          sql`${ticketUrl} is null`,
-          sql`lower(split_part(${ticketUrl}, '/', 3)) = ${site}`
-        )
+        condition
       )
     )
     .orderBy(ticketKey, desc(workflowExecutions.startedAt));

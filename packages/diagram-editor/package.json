@@ -1,0 +1,24 @@
+{
+  "name": "@komaworks/diagram-editor",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Viewer and visual editor for architecture diagrams stored as JSON.",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./format": "./src/format.ts",
+    "./styles.css": "./src/styles.css"
+  },
+  "dependencies": {
+    "@xyflow/react": "^12.12.1",
+    "lucide-react": "^1.96.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

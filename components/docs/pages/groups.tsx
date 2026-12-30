@@ -42,6 +42,30 @@ const PERMISSIONS: {
     owner: true,
   },
   {
+    action: "See diagrams and download their JSON",
+    member: true,
+    admin: true,
+    owner: true,
+  },
+  {
+    action: "Create, edit and delete diagrams",
+    member: false,
+    admin: true,
+    owner: true,
+  },
+  {
+    action: "See custom projects and tickets, and sync Jira tickets",
+    member: true,
+    admin: true,
+    owner: true,
+  },
+  {
+    action: "Create, edit and delete custom projects and tickets",
+    member: false,
+    admin: true,
+    owner: true,
+  },
+  {
     action: "Link and unlink repositories",
     member: true,
     admin: true,

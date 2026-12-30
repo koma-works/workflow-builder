@@ -36,6 +36,7 @@ import {
   integrationsAtom,
   integrationsVersionAtom,
 } from "@/lib/integrations-store";
+import { CUSTOM_TICKET_STATUSES } from "@/lib/projects-shared";
 import type { IntegrationType } from "@/lib/types/integration";
 import {
   findActionById,
@@ -319,6 +320,72 @@ function DataMapperFields({
   );
 }
 
+// The select can't have an empty value
+const KEEP_STATUS = "keep";
+
+// Update Ticket fields component
+function UpdateTicketFields({
+  config,
+  onUpdateConfig,
+  disabled,
+}: {
+  config: Record<string, unknown>;
+  onUpdateConfig: (key: string, value: string) => void;
+  disabled: boolean;
+}) {
+  return (
+    <>
+      <div className="space-y-2">
+        <Label htmlFor="ticketReference">Ticket</Label>
+        <TemplateBadgeInput
+          disabled={disabled}
+          id="ticketReference"
+          onChange={(value) => onUpdateConfig("ticketReference", value)}
+          placeholder="Type @ and pick ticket_url from the trigger"
+          value={(config?.ticketReference as string) || ""}
+        />
+        <p className="text-muted-foreground text-xs">
+          The address or key of a custom ticket. For Jira tickets, use the Jira
+          steps.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="ticketStatus">Status</Label>
+        <Select
+          disabled={disabled}
+          onValueChange={(value) =>
+            onUpdateConfig("ticketStatus", value === KEEP_STATUS ? "" : value)
+          }
+          value={(config?.ticketStatus as string) || KEEP_STATUS}
+        >
+          <SelectTrigger className="w-full" id="ticketStatus">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={KEEP_STATUS}>Keep the status</SelectItem>
+            {CUSTOM_TICKET_STATUSES.map((status) => (
+              <SelectItem key={status} value={status}>
+                {status}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="ticketComment">Comment (Optional)</Label>
+        <TemplateBadgeTextarea
+          disabled={disabled}
+          id="ticketComment"
+          onChange={(value) => onUpdateConfig("ticketComment", value)}
+          placeholder="Text, or type @ to use the output of an earlier step"
+          rows={4}
+          value={(config?.ticketComment as string) || ""}
+        />
+      </div>
+    </>
+  );
+}
+
 // System action fields wrapper - extracts conditional rendering to reduce complexity
 function SystemActionFields({
   actionType,
@@ -364,6 +431,14 @@ function SystemActionFields({
           onUpdateConfig={onUpdateConfig}
         />
       );
+    case "Update Ticket":
+      return (
+        <UpdateTicketFields
+          config={config}
+          disabled={disabled}
+          onUpdateConfig={onUpdateConfig}
+        />
+      );
     default:
       return null;
   }
@@ -375,6 +450,7 @@ const SYSTEM_ACTIONS: Array<{ id: string; label: string }> = [
   { id: "Database Query", label: "Database Query" },
   { id: "Condition", label: "Condition" },
   { id: "Data Mapper", label: "Data Mapper" },
+  { id: "Update Ticket", label: "Update Ticket" },
 ];
 
 const SYSTEM_ACTION_IDS = SYSTEM_ACTIONS.map((a) => a.id);

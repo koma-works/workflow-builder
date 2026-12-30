@@ -1,15 +1,20 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { IntegrationsOverlay } from "@/components/overlays/integrations-overlay";
 import { useOverlay } from "@/components/overlays/overlay-provider";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useIsReadOnlyMember } from "@/hooks/use-is-read-only-member";
 import { useLoad } from "@/hooks/use-load";
 import { api } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
-import type { ProjectSummary } from "@/lib/projects-shared";
+import { isCustomProject, type ProjectSummary } from "@/lib/projects-shared";
+import { CustomProjectDialog } from "./custom-project-dialog";
 import { EmptyState, LoadState, PartialFailure } from "./load-state";
 
 function getRepositoryLabel(count: number): string {
@@ -32,7 +37,11 @@ function ProjectRow({ project }: { project: ProjectSummary }) {
         {project.name}
       </Link>
       <span className="truncate text-muted-foreground text-sm">
-        {project.lead}
+        {isCustomProject(project) ? (
+          <Badge variant="outline">Custom</Badge>
+        ) : (
+          project.lead
+        )}
       </span>
       <span
         className={
@@ -54,6 +63,9 @@ function matches({ key, name }: ProjectSummary, search: string): boolean {
 export function ProjectList() {
   const { data: session } = useSession();
   const { open: openOverlay } = useOverlay();
+  const router = useRouter();
+  const isReadOnlyMember = useIsReadOnlyMember();
+  const [isCreating, setIsCreating] = useState(false);
   const [search, setSearch] = useState("");
   const [connectionId, setConnectionId] = useState<string | null>(null);
   // Load again when the user switches group
@@ -62,8 +74,10 @@ export function ProjectList() {
     api.project.getAll
   );
   useEffect(() => {
-    if (projects.length > 0) {
-      setConnectionId(projects[0].connectionId);
+    // Open project looks the key up in Jira
+    const jiraProject = projects.find((project) => !isCustomProject(project));
+    if (jiraProject) {
+      setConnectionId(jiraProject.connectionId);
     }
   }, [data]);
   // Projects with repositories first. The rest keeps Jira's order, by name
@@ -77,11 +91,12 @@ export function ProjectList() {
     if (!data || error) {
       return <LoadState error={isLoading ? null : error} onRetry={reload} />;
     }
-    if (!data.hasConnection) {
+    if (!data.hasConnection && data.projects.length === 0) {
       return (
         <EmptyState title="No Jira connection yet">
           <p className="mb-6">
-            Add a Jira connection to see its projects here.
+            Add a Jira connection to see its projects here. For work that isn't
+            in Jira, create a custom project.
           </p>
           <div className="flex justify-center gap-2">
             <Button onClick={() => openOverlay(IntegrationsOverlay)}>
@@ -119,7 +134,7 @@ export function ProjectList() {
         <div>
           <h1 className="display text-4xl">Projects</h1>
           <p className="mt-2 text-muted-foreground">
-            Your Jira projects, with their tickets and pull requests
+            Your Jira and custom projects, with their tickets and pull requests
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -132,7 +147,12 @@ export function ProjectList() {
           value={search}
         />
         <Link className="ml-3 bg-blue-500 text-white px-3 py-2 rounded-md" hidden={!connectionId || !search} href={`/projects/${search}?connection=${connectionId}`}>Open project</Link>
-
+          {!isReadOnlyMember && (
+            <Button onClick={() => setIsCreating(true)}>
+              <Plus />
+              New project
+            </Button>
+          )}
         </div>
       </div>
       {data?.failedConnections.map(({ name, message }) => (
@@ -141,6 +161,12 @@ export function ProjectList() {
         </PartialFailure>
       ))}
       {renderContent()}
+      {isCreating && (
+        <CustomProjectDialog
+          onClose={() => setIsCreating(false)}
+          onSaved={(project) => router.push(project.url)}
+        />
+      )}
     </>
   );
 }

@@ -1,11 +1,11 @@
-import { softwareFactoryDiagram } from "@/components/architecture-diagram/software-factory";
+import { architectureDiagram } from "@/components/diagrams/built-in-diagrams";
 import { DiagramFigure } from "../diagram-figure";
 import { Bullets, DocsLink, DocsPage, Section, Steps } from "../prose";
 
 export function ArchitecturePage() {
   return (
     <DocsPage slug="architecture">
-      <DiagramFigure diagram={softwareFactoryDiagram} />
+      <DiagramFigure diagram={architectureDiagram} />
 
       <Section title="The same path in words">
         <Steps>

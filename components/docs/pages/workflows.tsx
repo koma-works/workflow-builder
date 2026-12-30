@@ -81,6 +81,13 @@ export function WorkflowsPage() {
                 "Turns each item of a list into a line of text or a new object.",
               ],
             },
+            {
+              id: "update-ticket",
+              cells: [
+                "Update Ticket",
+                "Sets the status of a custom ticket or adds a comment to it.",
+              ],
+            },
           ]}
         />
         <p>

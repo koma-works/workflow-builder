@@ -1,0 +1,409 @@
+{
+  "title": "From Jira ticket to tested pull request",
+  "width": 1396,
+  "height": 604,
+  "legend": [
+    {
+      "kind": "line",
+      "label": "Trigger / read / save",
+      "tone": "blue"
+    },
+    {
+      "kind": "line",
+      "label": "Agents in a sandbox",
+      "tone": "amber"
+    },
+    {
+      "kind": "line",
+      "label": "Pull request / test / merge",
+      "tone": "green"
+    },
+    {
+      "kind": "line",
+      "label": "Status report",
+      "tone": "purple",
+      "dashed": true
+    },
+    {
+      "kind": "stack",
+      "label": "Many at once"
+    }
+  ],
+  "groups": [
+    {
+      "label": "Jira",
+      "tone": "neutral",
+      "x": 16,
+      "y": 174,
+      "width": 212,
+      "height": 222
+    },
+    {
+      "label": "Workflow Builder",
+      "tone": "neutral",
+      "x": 274,
+      "y": 174,
+      "width": 220,
+      "height": 158
+    },
+    {
+      "label": "Webhook Trigger",
+      "tone": "neutral",
+      "x": 562,
+      "y": 34,
+      "width": 244,
+      "height": 116
+    },
+    {
+      "label": "Vercel AI Gateway",
+      "tone": "blue",
+      "x": 868,
+      "y": 34,
+      "width": 228,
+      "height": 116
+    },
+    {
+      "label": "Workflow SDK",
+      "tone": "blue",
+      "x": 562,
+      "y": 174,
+      "width": 244,
+      "height": 158
+    },
+    {
+      "label": "Postgres",
+      "tone": "blue",
+      "x": 868,
+      "y": 174,
+      "width": 228,
+      "height": 112
+    },
+    {
+      "label": "Vercel Sandbox",
+      "tone": "amber",
+      "x": 868,
+      "y": 320,
+      "width": 228,
+      "height": 126
+    },
+    {
+      "label": "Bitbucket",
+      "tone": "green",
+      "x": 1142,
+      "y": 70,
+      "width": 238,
+      "height": 370
+    },
+    {
+      "label": "Team Updates",
+      "tone": "purple",
+      "x": 274,
+      "y": 458,
+      "width": 556,
+      "height": 112
+    }
+  ],
+  "nodes": [
+    {
+      "id": "jira-automation",
+      "title": "Jira Automation",
+      "subtitle": "Created or updated",
+      "note": "sends key and address",
+      "x": 32,
+      "y": 206,
+      "width": 180,
+      "height": 72,
+      "description": "An automation rule in Jira calls the webhook each time a ticket is created or updated. It sends the ticket's key and address, and the workflow reads the rest from Jira.",
+      "footnote": "Send web request, with an API key"
+    },
+    {
+      "id": "jira-tickets",
+      "title": "Jira Tickets",
+      "subtitle": "Text and comments",
+      "note": "questions land here",
+      "x": 32,
+      "y": 304,
+      "width": 180,
+      "height": 72,
+      "description": "Workflows read the ticket and its comments. The review writes back as a comment: open business questions, or a plan when the ticket is ready.",
+      "footnote": "Get Issue, Add Comment"
+    },
+    {
+      "id": "tickets-page",
+      "title": "Tickets & Projects",
+      "subtitle": "Pages in this app",
+      "note": "validate · start",
+      "x": 290,
+      "y": 222,
+      "width": 188,
+      "height": 78,
+      "description": "Tickets lists the saved tickets by project, and Validate starts a review of one of them. Projects shows tickets, pull requests and linked repositories, and starts a workflow for a ticket.",
+      "footnote": "Started by a person"
+    },
+    {
+      "id": "webhook",
+      "title": "Shared Jira Webhook",
+      "subtitle": "Same for all groups",
+      "note": "needs an API key",
+      "x": 578,
+      "y": 64,
+      "width": 212,
+      "height": 72,
+      "description": "Starts the tracking workflow of every group whose Jira connection can open the ticket. Each workflow also has its own webhook URL for calls from other systems.",
+      "footnote": "/api/webhooks/jira-tickets"
+    },
+    {
+      "id": "ai-gateway",
+      "title": "AI Gateway",
+      "subtitle": "Model routing",
+      "note": "Claude by default",
+      "x": 884,
+      "y": 64,
+      "width": 196,
+      "height": 72,
+      "description": "Serves the models for text steps and for the agents in the sandbox. The model is chosen in each step.",
+      "footnote": "One key for all models"
+    },
+    {
+      "id": "workflow-runs",
+      "title": "Workflow Runs",
+      "subtitle": "Steps from the canvas",
+      "note": "track · review · build",
+      "x": 578,
+      "y": 222,
+      "width": 204,
+      "height": 78,
+      "stacked": true,
+      "description": "Runs the steps drawn on the canvas. One workflow saves labeled tickets, one reviews a ticket, and one builds and tests a pull request. While an agent builds or tests, the run is paused.",
+      "footnote": "Tickets are saved if labeled ai-ready"
+    },
+    {
+      "id": "database",
+      "title": "Database",
+      "subtitle": "Tickets and run logs",
+      "note": "input · output · errors",
+      "x": 884,
+      "y": 202,
+      "width": 196,
+      "height": 72,
+      "description": "Keeps the workflows, the saved tickets, and the input, output and errors of every step, so a run can be checked later.",
+      "footnote": "Shown under Runs in the editor"
+    },
+    {
+      "id": "sandbox-agents",
+      "title": "Claude Code",
+      "subtitle": "1 sandbox / agent",
+      "note": "review · build · test",
+      "x": 884,
+      "y": 348,
+      "width": 188,
+      "height": 72,
+      "stacked": true,
+      "description": "Each agent gets a fresh copy of the repository in its own sandbox. One reviews the ticket against the code and docs, one writes the change, and one tests it. The review and the coding start with the notes that were saved when the repository was linked.",
+      "footnote": "Keys stay outside the sandbox"
+    },
+    {
+      "id": "pull-request",
+      "title": "Pull Request",
+      "subtitle": "Opened by the workflow",
+      "note": "agent/… branch",
+      "x": 1158,
+      "y": 106,
+      "width": 206,
+      "height": 72,
+      "description": "The coding agent's changes go to a new branch, and the workflow opens a pull request with the ticket text and a list of what changed.",
+      "footnote": "Build and Test Pull Request"
+    },
+    {
+      "id": "test-loop",
+      "title": "Test and Fix",
+      "subtitle": "Results as PR comments",
+      "note": "3 rounds by default",
+      "x": 1158,
+      "y": 226,
+      "width": 206,
+      "height": 72,
+      "description": "A testing agent runs the project and comments the problems it finds. The coding agent fixes them, and testing runs again until it passes or the rounds run out.",
+      "footnote": "1 to 10 rounds, set in the step"
+    },
+    {
+      "id": "team-review",
+      "title": "Team Review",
+      "subtitle": "Human review & merge",
+      "note": "a person decides",
+      "x": 1158,
+      "y": 346,
+      "width": 206,
+      "height": 72,
+      "description": "A developer reads the pull request and the test comments, then merges it. Problems left after the last round are listed there too.",
+      "footnote": "This workflow never merges"
+    },
+    {
+      "id": "status-report",
+      "title": "Status Report",
+      "subtitle": "AI summary by project",
+      "note": "Jira + Bitbucket",
+      "x": 290,
+      "y": 486,
+      "width": 204,
+      "height": 72,
+      "description": "A workflow that collects Jira tickets, pull requests and commits from several projects, and has a model write one summary with a section for each project.",
+      "footnote": "Started by hand or a webhook"
+    },
+    {
+      "id": "google-chat",
+      "title": "Google Chat",
+      "subtitle": "Team space",
+      "note": "Send Message",
+      "x": 578,
+      "y": 486,
+      "width": 236,
+      "height": 72,
+      "description": "Receives the status report as one message. Any other workflow can post here with the same step.",
+      "footnote": "Uses the space's webhook URL"
+    }
+  ],
+  "edges": [
+    {
+      "id": "automation-to-webhook",
+      "path": "M122 206 L122 100 L578 100",
+      "tone": "blue",
+      "label": {
+        "text": "ticket changed",
+        "x": 350,
+        "y": 89
+      }
+    },
+    {
+      "id": "webhook-to-runs",
+      "path": "M720 136 L720 222",
+      "tone": "blue",
+      "label": {
+        "text": "start",
+        "x": 746,
+        "y": 162
+      }
+    },
+    {
+      "id": "runs-to-pages",
+      "path": "M578 261 L478 261",
+      "tone": "blue",
+      "bidirectional": true,
+      "label": {
+        "text": "save / start",
+        "x": 528,
+        "y": 249
+      }
+    },
+    {
+      "id": "runs-to-jira",
+      "path": "M640 308 L640 420 L250 420 L250 340 L212 340",
+      "tone": "blue",
+      "bidirectional": true,
+      "label": {
+        "text": "read / comment",
+        "x": 384,
+        "y": 409
+      }
+    },
+    {
+      "id": "runs-to-gateway",
+      "path": "M782 232 L824 232 L824 100 L884 100",
+      "tone": "blue",
+      "label": {
+        "text": "LLM",
+        "x": 824,
+        "y": 88
+      }
+    },
+    {
+      "id": "runs-to-database",
+      "path": "M782 256 L884 256",
+      "tone": "blue",
+      "dashed": true,
+      "label": {
+        "text": "logs",
+        "x": 850,
+        "y": 245
+      }
+    },
+    {
+      "id": "runs-to-sandbox",
+      "path": "M720 308 L720 384 L884 384",
+      "tone": "amber",
+      "bidirectional": true,
+      "label": {
+        "text": "code & tests",
+        "x": 804,
+        "y": 374
+      }
+    },
+    {
+      "id": "runs-to-pull-request",
+      "path": "M782 290 L836 290 L836 303 L1116 303 L1116 142 L1158 142",
+      "tone": "green",
+      "label": {
+        "text": "open PR",
+        "x": 984,
+        "y": 296
+      }
+    },
+    {
+      "id": "pull-request-to-tests",
+      "path": "M1261 178 L1261 226",
+      "tone": "green",
+      "bidirectional": true,
+      "label": {
+        "text": "test / fix",
+        "x": 1306,
+        "y": 206
+      }
+    },
+    {
+      "id": "tests-to-review",
+      "path": "M1261 298 L1261 346",
+      "tone": "green",
+      "label": {
+        "text": "review",
+        "x": 1302,
+        "y": 326
+      }
+    },
+    {
+      "id": "jira-to-report",
+      "path": "M122 376 L122 522 L290 522",
+      "tone": "purple",
+      "dashed": true,
+      "label": {
+        "text": "tickets",
+        "x": 200,
+        "y": 511,
+        "tone": "purple"
+      }
+    },
+    {
+      "id": "bitbucket-to-report",
+      "path": "M1261 440 L1261 590 L392 590 L392 558",
+      "tone": "purple",
+      "dashed": true,
+      "label": {
+        "text": "pull requests & commits",
+        "x": 1010,
+        "y": 580,
+        "tone": "purple"
+      }
+    },
+    {
+      "id": "report-to-chat",
+      "path": "M494 522 L578 522",
+      "tone": "purple",
+      "dashed": true,
+      "label": {
+        "text": "message",
+        "x": 536,
+        "y": 511,
+        "tone": "purple"
+      }
+    }
+  ]
+}

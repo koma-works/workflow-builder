@@ -23,6 +23,7 @@
   "dependencies": {
     "@ai-sdk/mcp": "^2.0.121",
     "@ai-sdk/provider": "^4.0.43",
+    "@komaworks/diagram-editor": "workspace:*",
     "@linear/sdk": "^104.3.0",
     "@mendable/firecrawl-js": "^4.61.0",
     "@monaco-editor/react": "^4.7.0",

@@ -7,7 +7,8 @@ const SECTIONS = [
   { value: "workflows", label: "Workflows", href: "/" },
   { value: "projects", label: "Projects", href: "/projects" },
   { value: "tickets", label: "Tickets", href: "/tickets" },
-  { value: "docs", label: "Docs", href: "/docs" },
+  { value: "diagrams", label: "Diagrams", href: "/diagrams" },
+  { value: "docs", label: "Docs", href: "/docs/architecture" },
 ] as const;
 
 const TAB_CLASS =

@@ -1,5 +1,6 @@
 "use client";
 
+import { type DiagramData, DiagramViewer } from "@komaworks/diagram-editor";
 import { Maximize2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,8 +10,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { ArchitectureDiagram } from "./architecture-diagram";
-import type { ArchitectureDiagramData } from "./types";
 
 /** A button that opens a diagram over the page */
 export function DiagramDialog({
@@ -18,7 +17,7 @@ export function DiagramDialog({
   diagram,
 }: {
   label: string;
-  diagram: ArchitectureDiagramData;
+  diagram: DiagramData;
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -36,7 +35,8 @@ export function DiagramDialog({
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{diagram.title}</DialogTitle>
-        <ArchitectureDiagram
+        <DiagramViewer
+          className="max-h-[92vh] shadow-2xl"
           diagram={diagram}
           onClose={() => setIsOpen(false)}
         />

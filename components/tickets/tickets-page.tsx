@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardCheck, Plus } from "lucide-react";
+import { ClipboardCheck, Plus, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -12,6 +12,7 @@ import {
   PartialFailure,
 } from "@/components/projects/load-state";
 import { StartWorkflowDialog } from "@/components/projects/start-workflow-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCanAddWorkflows } from "@/hooks/use-can-add-workflows";
@@ -20,16 +21,18 @@ import { useLoad } from "@/hooks/use-load";
 import { isActiveRun, useReloadWhileActive } from "@/hooks/use-ticket-runs";
 import { api } from "@/lib/api-client";
 import { useSession } from "@/lib/auth-client";
-import type {
-  ProjectDetails,
-  SavedTicket,
-  SavedTickets,
+import {
+  isCustomProject,
+  type ProjectDetails,
+  type SavedTicket,
+  type SavedTickets,
 } from "@/lib/projects-shared";
-import { getErrorMessage } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
 import { getRelativeTime } from "@/lib/utils/time";
 import { EXAMPLE_LABEL, getTicketExamples } from "@/lib/workflow-examples";
 import { JiraSetupDialog } from "./jira-setup-dialog";
 import { JiraStatusBadge } from "./jira-status-badge";
+import { TicketLink } from "./ticket-link";
 
 function matches(ticket: SavedTicket, search: string): boolean {
   const { key, summary, project, labels, status } = ticket;
@@ -53,37 +56,54 @@ function TicketRow({
   ticket,
   isOpening,
   onValidate,
+  onSynced,
 }: {
   ticket: SavedTicket;
   isOpening: boolean;
   onValidate: () => void;
+  onSynced: () => Promise<void>;
 }) {
   const { run } = ticket;
+  const isCustom = isCustomProject(ticket.project);
+  const [isSyncing, setIsSyncing] = useState(false);
   const isReadOnlyMember = useIsReadOnlyMember();
   const details = [
     ticket.issueType,
-    ticket.assignee ?? "Unassigned",
+    !isCustom && (ticket.assignee ?? "Unassigned"),
     ticket.updated && `changed ${getRelativeTime(ticket.updated)}`,
   ].filter(Boolean);
 
+  const sync = async () => {
+    setIsSyncing(true);
+    try {
+      const { isRemoved } = await api.ticket.sync(ticket.id);
+      if (isRemoved) {
+        toast.warning(
+          `${ticket.key} was removed, because your Jira connection can't open it anymore`
+        );
+      } else {
+        toast.success(`${ticket.key} is up to date with Jira`);
+      }
+      await onSynced();
+    } catch (error) {
+      toast.error(`Couldn't sync ${ticket.key}: ${getErrorMessage(error)}`);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   return (
-    <li className="grid gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_7rem_9rem_6.5rem] sm:items-center">
+    <li className="grid gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_7rem_9rem_12rem] sm:items-center">
       <div className="min-w-0">
-        <a
-          className="line-clamp-2 font-medium hover:underline"
-          href={ticket.url}
-          rel="noopener"
-          target="_blank"
-          title={ticket.summary}
-        >
-          <span className="mr-2 font-mono text-muted-foreground text-sm">
-            {ticket.key}
-          </span>
-          {ticket.summary}
-        </a>
-        <p className="truncate text-muted-foreground text-sm">
+        <TicketLink project={ticket.project} ticket={ticket} />
+        <p className="truncate text-muted-foreground text-sm first-letter:uppercase">
           {details.join(", ")}
         </p>
+        {isCustom && (
+          <Badge className="mt-1" variant="outline">
+            Custom
+          </Badge>
+        )}
         <ul aria-label="Labels" className="mt-1 flex flex-wrap gap-1">
           {ticket.labels.map((label) => (
             <li
@@ -96,8 +116,10 @@ function TicketRow({
         </ul>
       </div>
 
-
-      <JiraStatusBadge status={ticket.status} statusCategory={ticket.statusCategory} />
+      <JiraStatusBadge
+        status={ticket.status}
+        statusCategory={ticket.statusCategory}
+      />
 
       {run ? (
         <Link
@@ -113,17 +135,33 @@ function TicketRow({
       ) : (
         <span className="text-muted-foreground text-sm">Not started</span>
       )}
-      {!isReadOnlyMember && (<Button
-        aria-label={`Validate ${ticket.key}`}
-        className="w-fit"
-        disabled={isOpening}
-        onClick={onValidate}
-        size="sm"
-        variant="outline"
-      >
-        <ClipboardCheck />
-        Validate
-      </Button>)}
+      <div className="flex gap-2 sm:justify-end">
+        {!isCustom && (
+          <Button
+            aria-label={`Sync ${ticket.key} from Jira`}
+            disabled={isSyncing}
+            onClick={sync}
+            size="sm"
+            title="Get the newest version from Jira"
+            variant="ghost"
+          >
+            <RefreshCw className={cn(isSyncing && "animate-spin")} />
+            Sync
+          </Button>
+        )}
+        {!isReadOnlyMember && (
+          <Button
+            aria-label={`Validate ${ticket.key}`}
+            disabled={isOpening}
+            onClick={onValidate}
+            size="sm"
+            variant="outline"
+          >
+            <ClipboardCheck />
+            Validate
+          </Button>
+        )}
+      </div>
     </li>
   );
 }
@@ -132,10 +170,12 @@ function ProjectTickets({
   tickets,
   openingId,
   onValidate,
+  onSynced,
 }: {
   tickets: SavedTicket[];
   openingId: string | null;
   onValidate: (ticket: SavedTicket) => void;
+  onSynced: () => Promise<void>;
 }) {
   const { project } = tickets[0];
   const headingId = `project-${project.site}-${project.key}`;
@@ -163,6 +203,7 @@ function ProjectTickets({
           <TicketRow
             isOpening={openingId === ticket.id}
             key={ticket.id}
+            onSynced={onSynced}
             onValidate={() => onValidate(ticket)}
             ticket={ticket}
           />
@@ -281,6 +322,7 @@ export function TicketsPage() {
         {groupByProject(tickets).map((group) => (
           <ProjectTickets
             key={`${group[0].project.site}/${group[0].project.key}`}
+            onSynced={reload}
             onValidate={openValidation}
             openingId={openingId}
             tickets={group}
@@ -303,7 +345,7 @@ export function TicketsPage() {
         <div>
           <h1 className="display text-4xl">Tickets</h1>
           <p className="mt-2 text-muted-foreground">
-            Jira tickets saved by your workflows, by project
+            Jira tickets saved by your workflows, and custom tickets, by project
           </p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">

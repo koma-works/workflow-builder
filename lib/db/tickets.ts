@@ -6,7 +6,7 @@ import {
   eq,
   gte,
   inArray,
-  lt,
+  lte,
   notExists,
   type SQL,
   sql,
@@ -48,7 +48,8 @@ export function savesTicketsCondition(): SQL {
 /**
  * Adds the ticket, or updates the copy that all groups share, and shows it to
  * everyone who can use the connection. Changes can arrive out of order, so an
- * older version never replaces a newer one.
+ * older version never replaces a newer one. The same version is saved again,
+ * because renaming a status or project in Jira doesn't change its tickets.
  */
 export async function saveJiraTicket(
   integrationId: string,
@@ -58,11 +59,15 @@ export async function saveJiraTicket(
   return await db.transaction(async (tx) => {
     await tx
       .insert(jiraTickets)
-      .values(ticket)
+      .values({ ...ticket, updatedAt: new Date() })
       .onConflictDoUpdate({
         target: [jiraTickets.jiraSite, jiraTickets.issueId],
-        set: { ...changes, updatedAt: new Date() },
-        setWhere: lt(jiraTickets.jiraUpdatedAt, ticket.jiraUpdatedAt),
+        set: {
+          ...changes,
+          // Only a newer version has to be checked by the other connections
+          updatedAt: sql`case when ${jiraTickets.jiraUpdatedAt} < excluded.jira_updated_at then excluded.updated_at else ${jiraTickets.updatedAt} end`,
+        },
+        setWhere: lte(jiraTickets.jiraUpdatedAt, ticket.jiraUpdatedAt),
       });
     const [{ ticketId }] = await tx
       .select({ ticketId: jiraTickets.id })
@@ -185,7 +190,8 @@ export async function deleteUnusedJiraTickets(): Promise<void> {
  */
 export async function listJiraTickets(
   { userId, activeGroupId }: TicketScope,
-  limit: number
+  limit: number,
+  ticketId?: string
 ): Promise<VisibleTicket[]> {
   const visible = db
     .select({
@@ -204,6 +210,7 @@ export async function listJiraTickets(
     .where(
       and(
         activeGroupIntegrationCondition(userId, activeGroupId),
+        ticketId ? eq(jiraTickets.id, ticketId) : undefined,
         gte(
           jiraTicketConnections.checkedAt,
           sql`${jiraTickets.updatedAt} - interval '5 minutes'`
@@ -222,6 +229,15 @@ export async function listJiraTickets(
     ...ticket,
     integrationId,
   }));
+}
+
+/** One saved ticket, or undefined when the user can't see it */
+export async function getJiraTicket(
+  scope: TicketScope,
+  ticketId: string
+): Promise<VisibleTicket | undefined> {
+  const [ticket] = await listJiraTickets(scope, 1, ticketId);
+  return ticket;
 }
 
 /** Workflows of the group the user is working in that save tickets */

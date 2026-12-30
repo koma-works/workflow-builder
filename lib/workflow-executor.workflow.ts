@@ -47,6 +47,11 @@ const SYSTEM_ACTIONS: Record<string, StepImporter> = {
     importer: () => import("./steps/data-mapper") as Promise<any>,
     stepFunction: "dataMapperStep",
   },
+  "Update Ticket": {
+    // biome-ignore lint/suspicious/noExplicitAny: Dynamic module import
+    importer: () => import("./steps/update-ticket") as Promise<any>,
+    stepFunction: "updateTicketStep",
+  },
 };
 
 type ExecutionResult = {

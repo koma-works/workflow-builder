@@ -1,14 +1,16 @@
 import { requireProjectScope, respond } from "@/lib/api/project-route-helpers";
-import { listTicketRuns } from "@/lib/db/projects";
+import { listCustomTickets } from "@/lib/db/custom-projects";
+import { listCustomTicketRuns, listTicketRuns } from "@/lib/db/projects";
 import {
   listJiraTickets,
   listTicketWorkflows,
   type VisibleTicket,
 } from "@/lib/db/tickets";
-import type {
-  SavedTicket,
-  SavedTickets,
-  TicketRun,
+import {
+  isCustomProject,
+  type SavedTicket,
+  type SavedTickets,
+  type TicketRun,
 } from "@/lib/projects-shared";
 
 const MAX_TICKETS = 500;
@@ -16,22 +18,30 @@ const MAX_TICKETS = 500;
 /** The newest run of each ticket, by site and ticket key */
 async function loadRuns(
   userId: string,
-  tickets: VisibleTicket[]
+  tickets: Omit<SavedTicket, "run">[]
 ): Promise<Map<string, TicketRun>> {
-  const sites = [...new Set(tickets.map(({ jiraSite }) => jiraSite))];
+  const sites = [...new Set(tickets.map(({ project }) => project.site))];
   const runs = await Promise.all(
     sites.map(async (site) => {
-      const ticketKeys = tickets
-        .filter(({ jiraSite }) => jiraSite === site)
-        .map(({ ticketKey }) => ticketKey);
-      const siteRuns = await listTicketRuns(userId, { site, ticketKeys });
+      const siteTickets = tickets.filter(
+        ({ project }) => project.site === site
+      );
+      const siteRuns = isCustomProject({ site })
+        ? await listCustomTicketRuns(
+            userId,
+            siteTickets.map(({ id }) => id)
+          )
+        : await listTicketRuns(userId, {
+            site,
+            ticketKeys: siteTickets.map(({ key }) => key),
+          });
       return siteRuns.map((run) => [`${site}/${run.ticketKey}`, run] as const);
     })
   );
   return new Map(runs.flat());
 }
 
-function toSavedTicket(row: VisibleTicket, run: TicketRun | null): SavedTicket {
+function toSavedTicket(row: VisibleTicket): Omit<SavedTicket, "run"> {
   return {
     id: row.id,
     key: row.ticketKey,
@@ -53,30 +63,35 @@ function toSavedTicket(row: VisibleTicket, run: TicketRun | null): SavedTicket {
       connectionId: row.integrationId,
       site: row.jiraSite,
     },
-    run,
   };
 }
 
 /**
  * GET /api/tickets
- * Tickets saved by workflows, last changed first, each with its newest run.
+ * Jira tickets saved by workflows and custom tickets, last changed first, each
+ * with its newest run.
  * Doesn't call Jira, so it can be polled.
  */
 export function GET(request: Request) {
   return respond<SavedTickets>(async () => {
     const scope = await requireProjectScope(request);
-    const [rows, workflows] = await Promise.all([
+    const [jiraTickets, customTickets, workflows] = await Promise.all([
       listJiraTickets(scope, MAX_TICKETS + 1),
+      listCustomTickets(scope, MAX_TICKETS + 1),
       listTicketWorkflows(scope),
     ]);
 
+    const rows = [...jiraTickets.map(toSavedTicket), ...customTickets].sort(
+      (a, b) => (b.updated ?? "").localeCompare(a.updated ?? "")
+    );
     const tickets = rows.slice(0, MAX_TICKETS);
     const runs = await loadRuns(scope.userId, tickets);
 
     return {
-      tickets: tickets.map((row) =>
-        toSavedTicket(row, runs.get(`${row.jiraSite}/${row.ticketKey}`) ?? null)
-      ),
+      tickets: tickets.map((ticket) => ({
+        ...ticket,
+        run: runs.get(`${ticket.project.site}/${ticket.key}`) ?? null,
+      })),
       hasMore: rows.length > MAX_TICKETS,
       workflows,
     };

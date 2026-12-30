@@ -12,12 +12,15 @@ export function DocsPage({
   children: ReactNode;
 }) {
   const index = DOCS_SECTIONS.findIndex((section) => section.slug === slug);
-  const { title, description } = DOCS_SECTIONS[index];
+  const { title, description, icon: Icon } = DOCS_SECTIONS[index];
   const next = DOCS_SECTIONS[index + 1];
 
   return (
-    <article className="min-w-0">
-      <h1 className="display text-4xl">{title}</h1>
+    <article className="min-w-fit">
+      <h1 className="display flex items-center gap-3 text-4xl">
+        <Icon aria-hidden="true" className="size-8 shrink-0 text-primary" />
+        {title}
+      </h1>
       <p className="mt-2 text-muted-foreground">{description}</p>
       {children}
       {next && (

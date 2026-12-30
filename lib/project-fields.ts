@@ -15,6 +15,7 @@ const TICKET_FIELDS = [
   "ticket_title",
   "ticket_description",
   "ticket_url",
+  "ticket_source",
 ] as const;
 
 export type ProjectField =
@@ -59,6 +60,8 @@ const FIELD_NAMES: Record<ProjectField, string[]> = {
   ticket_title: ["tickettitle", "ticketsummary", "title", "summary"],
   ticket_description: ["ticketdescription", "description"],
   ticket_url: ["ticketurl", "issueurl", "jiraurl"],
+  // "jira" or "custom"
+  ticket_source: ["ticketsource"],
 };
 
 const SYMBOLS = /[^a-z0-9]/g;

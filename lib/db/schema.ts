@@ -1,8 +1,10 @@
+import type { DiagramData } from "@komaworks/diagram-editor/format";
 import { relations, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   boolean,
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -11,7 +13,10 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { GroupRole } from "../groups-shared";
-import type { RepositoryProvider } from "../projects-shared";
+import type {
+  CustomTicketStatus,
+  RepositoryProvider,
+} from "../projects-shared";
 import type { IntegrationType } from "../types/integration";
 import { generateId } from "../utils/id";
 
@@ -268,15 +273,90 @@ export const integrationGroups = pgTable(
   ]
 );
 
-// Repositories linked to a Jira project. The project itself is read from Jira,
-// so it is identified by its site and key.
+// Projects that only exist in this app
+export const customProjects = pgTable(
+  "custom_projects",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    // Group that sees the project. Without one, only the creator sees it.
+    groupId: text("group_id").references((): AnyPgColumn => groups.id, {
+      onDelete: "cascade",
+    }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    // Number of the newest ticket. The number of a deleted one isn't used again.
+    lastTicketNumber: integer("last_ticket_number").notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("custom_projects_group_idx")
+      .on(table.groupId, table.key)
+      .where(sql`${table.groupId} is not null`),
+    uniqueIndex("custom_projects_user_idx")
+      .on(table.userId, table.key)
+      .where(sql`${table.groupId} is null`),
+  ]
+);
+
+export const customTickets = pgTable(
+  "custom_tickets",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => customProjects.id, { onDelete: "cascade" }),
+    // The ticket key is the project key and this number, such as APP-12
+    number: integer("number").notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    status: text("status").notNull().$type<CustomTicketStatus>(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("custom_tickets_project_number_idx").on(
+      table.projectId,
+      table.number
+    ),
+  ]
+);
+
+// Comments that the Update Ticket step leaves on custom tickets
+export const customTicketComments = pgTable(
+  "custom_ticket_comments",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    ticketId: text("ticket_id")
+      .notNull()
+      .references(() => customTickets.id, { onDelete: "cascade" }),
+    // The workflow that wrote it
+    workflowId: text("workflow_id").references(() => workflows.id, {
+      onDelete: "set null",
+    }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("custom_ticket_comments_ticket_id_idx").on(table.ticketId)]
+);
+
+// Repositories linked to a project. A Jira project is read from Jira, so it is
+// identified by its site and key. A custom project has the site "custom".
 export const projectRepositories = pgTable(
   "project_repositories",
   {
     id: text("id")
       .primaryKey()
       .$defaultFn(() => generateId()),
-    // Host of the Jira site, for example "my-team.atlassian.net"
+    // Host of the Jira site, for example "my-team.atlassian.net", or "custom"
     jiraSite: text("jira_site").notNull(),
     projectKey: text("project_key").notNull(),
     // Group that sees the link. Without one, only the creator sees it.
@@ -375,6 +455,28 @@ export const jiraTicketConnections = pgTable(
   ]
 );
 
+// Diagrams drawn in the app, such as the charts in the docs
+export const diagrams = pgTable(
+  "diagrams",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => generateId()),
+    // Group that sees the diagram. Without one, only the creator sees it.
+    groupId: text("group_id").references((): AnyPgColumn => groups.id, {
+      onDelete: "set null",
+    }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id),
+    // The title is in here too
+    data: jsonb("data").notNull().$type<DiagramData>(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("diagrams_group_id_idx").on(table.groupId)]
+);
+
 // Relations
 export const workflowExecutionsRelations = relations(
   workflowExecutions,
@@ -401,6 +503,9 @@ export type Group = typeof groups.$inferSelect;
 export type NewGroup = typeof groups.$inferInsert;
 export type GroupMember = typeof groupMembers.$inferSelect;
 export type ProjectRepository = typeof projectRepositories.$inferSelect;
+export type CustomProject = typeof customProjects.$inferSelect;
+export type CustomTicket = typeof customTickets.$inferSelect;
 export type JiraTicket = typeof jiraTickets.$inferSelect;
 export type NewJiraTicket = typeof jiraTickets.$inferInsert;
+export type Diagram = typeof diagrams.$inferSelect;
 export type NewApiKey = typeof apiKeys.$inferInsert;

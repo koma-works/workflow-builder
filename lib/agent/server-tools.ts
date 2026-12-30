@@ -12,9 +12,16 @@ import {
   listProjectRepositories,
   type ProjectScope,
 } from "@/lib/db/projects";
+import {
+  getCustomProject,
+  listCustomProjects,
+  listCustomTickets,
+  searchCustomTickets,
+} from "@/lib/db/custom-projects";
 import { listJiraTickets } from "@/lib/db/tickets";
 import { getJiraSiteHost, searchTickets } from "@/lib/projects/jira";
 import { ProjectError } from "@/lib/projects/project-error";
+import { CUSTOM_SOURCE, isCustomProject } from "@/lib/projects-shared";
 import { getWebhookFields } from "@/lib/ticket-launch";
 import { upgradeNodes } from "@/lib/upgrade-nodes";
 import { redactSensitiveData } from "@/lib/utils/redact";
@@ -190,10 +197,28 @@ async function readSavedTickets(
   search: string
 ): Promise<ReadResult> {
   const words = search.toLowerCase().split(" ").filter(Boolean);
-  const tickets = (await listJiraTickets(scope, 500))
+  const [jiraTickets, customTickets] = await Promise.all([
+    listJiraTickets(scope, 500),
+    listCustomTickets(scope, 500),
+  ]);
+  const tickets = [
+    ...jiraTickets.map((ticket) => ({
+      ...ticket,
+      key: ticket.ticketKey,
+      source: "jira",
+      updated: ticket.jiraUpdatedAt.toISOString(),
+    })),
+    ...customTickets.map((ticket) => ({
+      ...ticket,
+      projectName: ticket.project.name,
+      source: CUSTOM_SOURCE,
+      updated: ticket.updated ?? "",
+    })),
+  ]
+    .sort((a, b) => b.updated.localeCompare(a.updated))
     .filter((ticket) => {
       const text = [
-        ticket.ticketKey,
+        ticket.key,
         ticket.summary,
         ticket.projectName,
         ticket.status,
@@ -207,7 +232,8 @@ async function readSavedTickets(
     .slice(0, MAX_TICKETS);
   return {
     data: tickets.map((ticket) => ({
-      key: ticket.ticketKey,
+      key: ticket.key,
+      source: ticket.source,
       summary: ticket.summary,
       description: shorten(ticket.description),
       status: ticket.status,
@@ -215,22 +241,32 @@ async function readSavedTickets(
       assignee: ticket.assignee,
       labels: ticket.labels,
       url: ticket.url,
-      updatedAt: ticket.jiraUpdatedAt.toISOString(),
+      updatedAt: ticket.updated,
     })),
     sources: tickets.map((ticket) => ({
-      cite: `ticket:${ticket.ticketKey}`,
-      title: `${ticket.ticketKey} ${ticket.summary}`,
+      cite: `ticket:${ticket.key}`,
+      title: `${ticket.key} ${ticket.summary}`,
       kind: "Ticket",
-      at: ticket.jiraUpdatedAt.toISOString(),
+      at: ticket.updated,
       url: ticket.url,
       quote: shorten(ticket.description, MAX_QUOTE),
     })),
   };
 }
 
-/** Projects with a linked repository, as on the Projects page */
+/** Custom projects, and Jira projects with a linked repository */
 async function readProjects(scope: ProjectScope): Promise<ReadResult> {
-  const projects = await countRepositories(scope);
+  const [linked, customProjects] = await Promise.all([
+    countRepositories(scope),
+    listCustomProjects(scope),
+  ]);
+  const projects = [
+    ...customProjects.map(({ key }) => ({
+      site: CUSTOM_SOURCE,
+      projectKey: key,
+    })),
+    ...linked.filter((project) => !isCustomProject(project)),
+  ];
   const data = await Promise.all(
     projects.map(async ({ site, projectKey }) => {
       const repositories = await listProjectRepositories(scope, {
@@ -260,7 +296,9 @@ async function findJiraConnection(
     countRepositories(scope),
     listProjectConnections(scope, ["jira"]),
   ]);
-  const site = projects.find((row) => row.projectKey === projectKey)?.site;
+  const site = projects.find(
+    (row) => row.projectKey === projectKey && !isCustomProject(row)
+  )?.site;
   if (!site) {
     throw new ProjectError("No project with this key is linked", 404);
   }
@@ -273,18 +311,32 @@ async function findJiraConnection(
   throw new ProjectError("No Jira connection can read this project", 404);
 }
 
-async function readJiraTickets(
-  scope: ProjectScope,
-  filter: { projectKey: string; search: string; includeDone: boolean }
-): Promise<ReadResult> {
+type TicketFilter = { projectKey: string; search: string; includeDone: boolean };
+
+async function findProjectTickets(scope: ProjectScope, filter: TicketFilter) {
   const projectKey = filter.projectKey.toUpperCase();
+  const customProject = await getCustomProject(scope, projectKey);
+  if (customProject) {
+    const tickets = await searchCustomTickets(customProject, {
+      ...filter,
+      limit: MAX_TICKETS + 1,
+    });
+    return { tickets, hasMore: false };
+  }
   const connectionId = await findJiraConnection(scope, projectKey);
-  const { tickets, hasMore } = await searchTickets(connectionId, projectKey, {
+  return await searchTickets(connectionId, projectKey, {
     search: filter.search,
     includeDone: filter.includeDone,
     statuses: null,
     assignee: null,
   });
+}
+
+async function readProjectTickets(
+  scope: ProjectScope,
+  filter: TicketFilter
+): Promise<ReadResult> {
+  const { tickets, hasMore } = await findProjectTickets(scope, filter);
   const shown = tickets.slice(0, MAX_TICKETS);
   return {
     data: {
@@ -358,7 +410,7 @@ export function createServerTools(scope: ProjectScope) {
     }),
     search_saved_tickets: readTool({
       description:
-        "Search the Jira tickets that workflows saved, last changed first. Fast, but only has saved tickets",
+        "Search the Jira tickets that workflows saved and all custom tickets, last changed first. Fast, but only has saved Jira tickets",
       inputSchema: z.object({
         search: z
           .string()
@@ -369,19 +421,19 @@ export function createServerTools(scope: ProjectScope) {
     }),
     list_projects: readTool({
       description:
-        "List the linked Jira projects with their repositories, URLs and default branches",
+        "List the custom projects and linked Jira projects with their repositories, URLs and default branches. Custom projects have the site custom",
       inputSchema: z.object({}),
       read: () => readProjects(scope),
     }),
     search_jira_tickets: readTool({
       description:
-        "Search the tickets of 1 linked project in Jira itself, by words or ticket key",
+        "Search the tickets of 1 project, by words or ticket key. A linked Jira project is searched in Jira itself",
       inputSchema: z.object({
         projectKey: z.string(),
         search: z.string().default(""),
         includeDone: z.boolean().default(false),
       }),
-      read: (filter) => readJiraTickets(scope, filter),
+      read: (filter) => readProjectTickets(scope, filter),
     }),
     get_building_rules: readTool({
       description:

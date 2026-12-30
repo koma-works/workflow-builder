@@ -3,7 +3,9 @@
  * Replaces server actions with API endpoints
  */
 
+import type { DiagramData } from "@komaworks/diagram-editor/format";
 import type { Approval, ApprovalDecision } from "./approval-shared";
+import type { SavedDiagram, SavedDiagrams } from "./diagrams-shared";
 import type {
   GroupDetails,
   GroupRole,
@@ -12,6 +14,9 @@ import type {
 } from "./groups-shared";
 import type { Overview } from "./overview-shared";
 import type {
+  CustomTicketDetails,
+  CustomTicketInput,
+  Project,
   ProjectDetails,
   ProjectList,
   ProjectPullRequests,
@@ -21,8 +26,10 @@ import type {
   RepositoryOption,
   RepositoryRun,
   SavedTickets,
+  Ticket,
   TicketRun,
 } from "./projects-shared";
+import { CUSTOM_SOURCE } from "./projects-shared";
 import type { SingleNodeRunRequest } from "./single-node-run";
 import type { IntegrationConfig, IntegrationType } from "./types/integration";
 import type { WorkflowEdge, WorkflowNode } from "./workflow-store";
@@ -477,6 +484,31 @@ function projectUrl(
 export const projectApi = {
   getAll: () => apiCall<ProjectList>("/api/projects"),
 
+  // Custom projects, which only exist in this app
+  create: (project: { name: string; key: string }) =>
+    apiCall<Project>("/api/projects", {
+      method: "POST",
+      body: JSON.stringify(project),
+    }),
+
+  rename: (projectKey: string, name: string) =>
+    apiCall<{ success: boolean }>(
+      projectUrl(projectKey, "", { connection: CUSTOM_SOURCE }),
+      { method: "PATCH", body: JSON.stringify({ name }) }
+    ),
+
+  delete: (projectKey: string) =>
+    apiCall<{ success: boolean }>(
+      projectUrl(projectKey, "", { connection: CUSTOM_SOURCE }),
+      { method: "DELETE" }
+    ),
+
+  createTicket: (projectKey: string, ticket: CustomTicketInput) =>
+    apiCall<Ticket>(
+      projectUrl(projectKey, "/tickets", { connection: CUSTOM_SOURCE }),
+      { method: "POST", body: JSON.stringify(ticket) }
+    ),
+
   get: (projectKey: string, connection: string, statuses: string[] | null = null, assignee: string | null = null) =>
     apiCall<ProjectDetails>(projectUrl(projectKey, "", { connection, statuses: statuses?.join(",") || "", assignee: assignee || "" })),
 
@@ -641,13 +673,55 @@ export const groupApi = {
 };
 
 // Export all APIs as a single object
-// Tickets saved by workflows with the Save Ticket action
+// Jira tickets saved by the Save Ticket action, and custom tickets
 export const ticketApi = {
   getAll: () => apiCall<SavedTickets>("/api/tickets"),
+
+  /** Updates a saved Jira ticket with what Jira has now */
+  sync: (id: string) =>
+    apiCall<{ isRemoved: boolean }>(`/api/tickets/${id}/sync`, {
+      method: "POST",
+    }),
+
+  // Custom tickets
+  get: (id: string) => apiCall<CustomTicketDetails>(`/api/tickets/${id}`),
+
+  update: (id: string, changes: Partial<CustomTicketInput>) =>
+    apiCall<{ success: boolean }>(`/api/tickets/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(changes),
+    }),
+
+  delete: (id: string) =>
+    apiCall<{ success: boolean }>(`/api/tickets/${id}`, { method: "DELETE" }),
+};
+
+export const diagramApi = {
+  /** Diagrams of the active group */
+  getAll: () => apiCall<SavedDiagrams>("/api/diagrams"),
+
+  get: (id: string) => apiCall<SavedDiagram>(`/api/diagrams/${id}`),
+
+  create: (diagram: DiagramData) =>
+    apiCall<{ id: string }>("/api/diagrams", {
+      method: "POST",
+      body: JSON.stringify({ diagram }),
+    }),
+
+  /** Fails with status 409 if someone else saved it after updatedAt */
+  update: (id: string, diagram: DiagramData, updatedAt: string) =>
+    apiCall<{ updatedAt: string }>(`/api/diagrams/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ diagram, updatedAt }),
+    }),
+
+  delete: (id: string) =>
+    apiCall<{ success: boolean }>(`/api/diagrams/${id}`, { method: "DELETE" }),
 };
 
 export const api = {
   aiGateway: aiGatewayApi,
+  diagram: diagramApi,
   group: groupApi,
   overview: overviewApi,
   project: projectApi,

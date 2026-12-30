@@ -1,5 +1,21 @@
 // Shared (client and server) types for the projects pages
 
+/**
+ * Projects and tickets that only exist in this app have this in place of a
+ * Jira site and a Jira connection.
+ */
+export const CUSTOM_SOURCE = "custom";
+
+export const CUSTOM_TICKET_STATUSES = ["To Do", "In Progress", "Done"] as const;
+
+export type CustomTicketStatus = (typeof CUSTOM_TICKET_STATUSES)[number];
+
+export function isCustomTicketStatus(
+  value: unknown
+): value is CustomTicketStatus {
+  return CUSTOM_TICKET_STATUSES.some((status) => status === value);
+}
+
 export type RepositoryProvider = "bitbucket" | "github";
 
 export type PullRequestState = "open" | "all";
@@ -9,11 +25,15 @@ export type Project = {
   name: string;
   lead: string | null;
   url: string;
-  /** Jira connection the project is read with */
+  /** Jira connection the project is read with, or "custom" */
   connectionId: string;
-  /** Host of the Jira site */
+  /** Host of the Jira site, or "custom" */
   site: string;
 };
+
+export function isCustomProject({ site }: Pick<Project, "site">): boolean {
+  return site === CUSTOM_SOURCE;
+}
 
 export type ProjectSummary = Project & { repositoryCount: number };
 
@@ -61,7 +81,7 @@ export type Ticket = {
   url: string;
 };
 
-/** A ticket saved by a workflow with the Save Ticket action */
+/** A Jira ticket saved by the Save Ticket action, or a custom ticket */
 export type SavedTicket = Ticket & {
   id: string;
   labels: string[];
@@ -75,6 +95,27 @@ export type SavedTickets = {
   hasMore: boolean;
   /** Workflows with the Save Ticket action */
   workflows: { id: string; name: string }[];
+};
+
+/** What people fill in for a custom ticket */
+export type CustomTicketInput = {
+  title: string;
+  description: string;
+  status: CustomTicketStatus;
+};
+
+export type CustomTicketDetails = {
+  id: string;
+  ticket: Ticket;
+  project: Project;
+  comments: {
+    id: string;
+    body: string;
+    /** Null when the workflow was deleted */
+    workflowName: string | null;
+    createdAt: string;
+  }[];
+  run: TicketRun | null;
 };
 
 export type ProjectTickets = {

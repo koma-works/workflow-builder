@@ -15,6 +15,7 @@ const BUILT_IN_ACTIONS = [
   "HTTP Request",
   "Condition",
   "Data Mapper",
+  "Update Ticket",
 ];
 
 const STEP_DISTANCE = 250;

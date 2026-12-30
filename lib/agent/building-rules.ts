@@ -16,7 +16,7 @@ export function getBuildingRules(): string {
 Triggers:
 - Manual: {"triggerType": "Manual"}
 - Webhook: {"triggerType": "Webhook"}
-  Its inputs are in "webhookSchema", a JSON string such as "[{\\"name\\":\\"repository_url\\",\\"type\\":\\"string\\"}]". For a project, repository or ticket, use exactly these names: project_key, repository_url, base_branch, repositories (type "array"), ticket_id, ticket_title, ticket_description, ticket_url
+  Its inputs are in "webhookSchema", a JSON string such as "[{\\"name\\":\\"repository_url\\",\\"type\\":\\"string\\"}]". For a project, repository or ticket, use exactly these names: project_key, repository_url, base_branch, repositories (type "array"), ticket_id, ticket_title, ticket_description, ticket_url, ticket_source ("jira", or "custom" for a ticket that only exists in this app)
 - Schedule: {"triggerType": "Schedule", "scheduleCron": "0 9 * * *"}
 
 Built-in actions:
@@ -26,6 +26,8 @@ Built-in actions:
   The steps after it only run when it is true. For if and else, use 2 conditions next to each other, one for each case.
 - Data Mapper: {"actionType": "Data Mapper", "mapperList": "{{@stepId:Label.listField}}", "mapperOutput": "text", "mapperTemplate": "- {{item.fieldName}}: {{item.otherField || fallback}}"}
   Loops through a list and maps every item. The output field is "text". For a list of objects, use "mapperOutput": "list" and "mapperFields": "newName: {{item.fieldName}}\\notherName: {{item.otherField}}" instead of mapperTemplate. The output field is then "items".
+- Update Ticket: {"actionType": "Update Ticket", "ticketReference": "{{@triggerId:Label.ticket_url}}", "ticketStatus": "In Progress", "ticketComment": "Text"}
+  Only for custom tickets. Jira steps fail for those, and this one fails for Jira tickets. ticketStatus is To Do, In Progress or Done. Leave out what should not change.
 
 Actions of services:
 ${generateAIActionPrompts()}`;

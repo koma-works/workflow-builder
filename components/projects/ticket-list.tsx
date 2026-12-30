@@ -1,10 +1,13 @@
 "use client";
 
-import { Play } from "lucide-react";
+import { Play, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { toast } from "sonner";
 import { useDebounceValue } from "usehooks-ts";
 import { RunStatus } from "@/components/overview/run-status";
+import { CustomTicketDialog } from "@/components/tickets/custom-ticket-dialog";
+import { TicketLink } from "@/components/tickets/ticket-link";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -13,48 +16,39 @@ import { useIsReadOnlyMember } from "@/hooks/use-is-read-only-member";
 import { useLoad } from "@/hooks/use-load";
 import { isActiveRun, useTicketRuns } from "@/hooks/use-ticket-runs";
 import { api } from "@/lib/api-client";
-import type {
-  Project,
-  ProjectRepositoryInfo,
-  Ticket,
-  TicketRun,
+import {
+  isCustomProject,
+  type Project,
+  type ProjectRepositoryInfo,
+  type Ticket,
+  type TicketRun,
 } from "@/lib/projects-shared";
+import { getRelativeTime } from "@/lib/utils/time";
 import { EmptyState, LoadState } from "./load-state";
 import { StartWorkflowDialog } from "./start-workflow-dialog";
 
 function TicketRow({
   ticket,
+  project,
   run,
   onStart,
 }: {
   ticket: Ticket;
+  project: Project;
   run: TicketRun | undefined;
   onStart: () => void;
 }) {
   const isReadOnlyMember = useIsReadOnlyMember();
-  const details = [
-    ticket.issueType,
-    ticket.priority,
-    ticket.assignee ?? "Unassigned",
-  ].filter(Boolean);
+  const details = isCustomProject(project)
+    ? [ticket.updated && `Changed ${getRelativeTime(ticket.updated)}`]
+    : [ticket.issueType, ticket.priority, ticket.assignee ?? "Unassigned"];
 
   return (
     <li className="grid gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_7rem_9rem_5.5rem] sm:items-center">
       <div className="min-w-0">
-        <a
-          className="line-clamp-2 font-medium hover:underline"
-          href={ticket.url}
-          rel="noopener"
-          target="_blank"
-          title={ticket.summary}
-        >
-          <span className="mr-2 font-mono text-muted-foreground text-sm">
-            {ticket.key}
-          </span>
-          {ticket.summary}
-        </a>
+        <TicketLink project={project} ticket={ticket} />
         <p className="truncate text-muted-foreground text-sm">
-          {details.join(", ")}
+          {details.filter(Boolean).join(", ")}
         </p>
       </div>
       <span className="w-fit max-w-full truncate rounded border px-1.5 text-sm">
@@ -105,6 +99,9 @@ export function TicketList({
   const [debouncedSearch] = useDebounceValue(search.trim(), 300);
   const [includeDone, setIncludeDone] = useState(false);
   const [selected, setSelected] = useState<Ticket | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const isReadOnlyMember = useIsReadOnlyMember();
+  const canCreate = isCustomProject(project) && !isReadOnlyMember;
   const { data, error, isLoading, reload } = useLoad(
     `${includeDone}/${debouncedSearch}?statuses=${statuses?.join(",")}&assignee=${assignee}`,
     () =>
@@ -142,6 +139,7 @@ export function TicketList({
             <TicketRow
               key={ticket.key}
               onStart={() => setSelected(ticket)}
+              project={project}
               run={runs.get(ticket.key)}
               ticket={ticket}
             />
@@ -176,8 +174,29 @@ export function TicketList({
           />
           <Label htmlFor="include-done">Show done</Label>
         </div>
+        {canCreate && (
+          <Button
+            className="ml-auto"
+            onClick={() => setIsCreating(true)}
+            variant="outline"
+          >
+            <Plus />
+            New ticket
+          </Button>
+        )}
       </div>
       {renderContent()}
+      {isCreating && (
+        <CustomTicketDialog
+          onClose={() => setIsCreating(false)}
+          onSaved={(ticketKey) => {
+            setIsCreating(false);
+            toast.success(`Created ${ticketKey}`);
+            reload();
+          }}
+          project={project}
+        />
+      )}
       {selected && (
         <StartWorkflowDialog
           activeRun={

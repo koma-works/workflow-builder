@@ -65,6 +65,12 @@ const SYSTEM_ACTIONS: ActionType[] = [
     description: "Loop through a list and map each item to a new format",
     category: "System",
   },
+  {
+    id: "Update Ticket",
+    label: "Update Ticket",
+    description: "Set the status of a custom ticket or comment on it",
+    category: "System",
+  },
 ];
 
 // Combine System actions with plugin actions

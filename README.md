@@ -9,6 +9,7 @@ A visual builder for AI workflows that you host yourself. Drag steps onto a canv
 - [Create a plugin](#create-a-plugin)
 - [Example: from Jira ticket to pull request](#example-from-jira-ticket-to-pull-request)
 - [Example: keep track of Jira tickets](#example-keep-track-of-jira-tickets)
+- [Custom projects and tickets](#custom-projects-and-tickets)
 - [Known limitations](#known-limitations)
 
 ## Quick start
@@ -51,7 +52,7 @@ A workflow is a trigger followed by steps. When a step succeeds, every step conn
 | Webhook | Something sends a `POST` request to the workflow's URL with an API key |
 | Schedule | Only in exported code. The builder saves the schedule but does not run it |
 
-**Built-in steps** are HTTP Request, Database Query, Condition and Data Mapper. Steps after a Condition run only when it is true. To handle both outcomes, add two Conditions with opposite expressions. All other steps come from [plugins](#connections-and-plugins).
+**Built-in steps** are HTTP Request, Database Query, Condition, Data Mapper and Update Ticket, which works on [custom tickets](#custom-projects-and-tickets). Steps after a Condition run only when it is true. To handle both outcomes, add two Conditions with opposite expressions. All other steps come from [plugins](#connections-and-plugins).
 
 **Using data from earlier steps.** Type `@` in a field and pick a value from the menu. It is stored as `{{@nodeId:Label.field}}`. Typing `{{Label.field}}` by hand does not work, even though some placeholders show that form.
 
@@ -73,6 +74,8 @@ Groups let people work on the same workflows without sharing passwords or tokens
 | --- | :---: | :---: | :---: |
 | See the group's workflows and their runs | ✓ | ✓ | ✓ |
 | Create, edit and run workflows, and approve waiting steps | | ✓ | ✓ |
+| See custom projects and tickets, and sync Jira tickets | ✓ | ✓ | ✓ |
+| Create, edit and delete custom projects and tickets | | ✓ | ✓ |
 | Use the group's connections in workflows | ✓ | ✓ | ✓ |
 | Add, view, edit and delete the group's connections | | ✓ | ✓ |
 | Create and revoke the group's API keys | | ✓ | ✓ |
@@ -673,7 +676,17 @@ Good to know:
 - **Removing the label removes the ticket** from the Tickets page, for everyone who sees it through the connection in the **RemoveTicket** step. Groups that saved it with another connection keep it. Adding the label again saves it again. Nothing changes in Jira. If two workflows use the same connection with different labels, one can remove what the other saved, so give them separate connections.
 - **Access follows the Jira connection.** A group sees a ticket when its own workflow saved it and its connection can still open it. Each call checks this again, so a ticket that moves to a closed project disappears for that group.
 - **A workflow's own address still works,** but it starts only that workflow and doesn't check the access of other groups. They don't see the ticket's new version until the shared address is called.
+- **Sync** next to a ticket gets its newest title, description, labels and status from Jira right away. It only reads from Jira. A ticket that lost its label is updated but stays on the page, because only your workflow knows which label counts. It leaves the page the next time Jira calls about it.
 - **Labels with some words never match.** Conditions refuse text that contains `import`, `process`, `document`, `global` or `window`, so a label such as `important` doesn't work.
+
+## Custom projects and tickets
+
+For work that isn't in Jira, choose **New project** under **Projects**. A custom project has its own tickets, with a title, a description and the status To Do, In Progress or Done. Repositories are linked the same way as for a Jira project. Custom tickets are also on the **Tickets** page, marked **Custom**. They can only be in custom projects.
+
+**Start** and **Validate** send a workflow the same fields as for a Jira ticket: `ticket_id`, `ticket_title`, `ticket_description`, `ticket_url`, `project_key`, `repository_url`, `base_branch` and `repositories`. Two things are different:
+
+- **Jira steps fail for a custom ticket.** Use the title and description from the trigger instead of Get Issue. For a workflow that handles both, add the field `ticket_source` to the trigger. It is `jira` or `custom`, so a Condition such as *Trigger.ticket_source* `=== "custom"` can choose the path.
+- **Update Ticket** sets the status and adds a comment. Give it the trigger's `ticket_url`. It can only change tickets of a group that the workflow is shared with. A workflow in no group can change those that its creator can edit.
 
 ## Example: read a repository when it is linked
 
@@ -702,7 +715,7 @@ Good to know:
 ## Known limitations
 
 - Schedule triggers don't run in the builder.
-- Explore Code, Save Knowledge, Build and Test Pull Request, Save Ticket and Remove Ticket do nothing in exported code. The export only has an empty placeholder for them.
+- Explore Code, Save Knowledge, Build and Test Pull Request, Save Ticket, Remove Ticket and Update Ticket do nothing in exported code. The export only has an empty placeholder for them.
 - Exporting a workflow as code is experimental. Steps that use values from earlier steps need fixing by hand in the exported project.
 - There is no import button for workflows. Use `POST /api/workflows/create` while signed in, as the script above does.
 

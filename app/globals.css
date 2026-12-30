@@ -2,6 +2,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "../brand/theme.css";
+@import "@komaworks/diagram-editor/styles.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -81,6 +82,29 @@
   body {
     @apply overflow-hidden;
   }
+}
+
+/* The diagram package in the colors of this app */
+:root {
+  --diagram-background: var(--background);
+  --diagram-surface: var(--card);
+  --diagram-canvas: var(--sidebar);
+  --diagram-text: var(--foreground);
+  --diagram-muted: var(--muted-foreground);
+  --diagram-line: var(--border);
+  --diagram-accent: var(--primary);
+  --diagram-accent-soft: var(--accent);
+  --diagram-danger: var(--destructive);
+  --diagram-amber: var(--warning);
+  --diagram-green: var(--color-green-700);
+  --diagram-purple: var(--color-purple-700);
+  --diagram-mono: var(--font-brand-mono), ui-monospace, monospace;
+  --diagram-radius: 6px;
+}
+
+.dark {
+  --diagram-green: var(--color-green-400);
+  --diagram-purple: var(--color-purple-400);
 }
 
 /* Text styles: mono uppercase labels and condensed uppercase headings */
