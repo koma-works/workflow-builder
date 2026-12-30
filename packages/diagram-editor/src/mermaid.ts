@@ -1,16 +1,13 @@
 export type Tone = 'neutral' | 'blue' | 'green' | 'purple' | 'amber';
 
-export type DiagramLegendItem = {
+export interface DiagramLegendItem {
+  kind: string;
   label: string;
-  kind: "line";
-  tone: Tone;
+  tone?: Tone;
   dashed?: boolean;
-} | {
-  label: string;
-  kind: "stack";
 }
 
-export type DiagramGroup = {
+export interface DiagramGroup {
   label: string;
   tone: Tone;
   x: number;
@@ -26,6 +23,7 @@ export interface DiagramNode {
   note?: string;
   description?: string;
   footnote?: string;
+  stacked?: boolean;
   x: number;
   y: number;
   width: number;
@@ -37,10 +35,12 @@ export interface DiagramEdge {
   path: string;
   tone?: Tone;
   dashed?: boolean;
+  bidirectional?: boolean;
   label?: {
     text: string;
     x: number;
     y: number;
+    tone?: Tone;
   };
 }
 
@@ -52,6 +52,19 @@ export interface ArchitectureDiagram {
   groups?: DiagramGroup[];
   nodes?: DiagramNode[];
   edges?: DiagramEdge[];
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface Rect {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 const TONE_PALETTE: Record<Tone, { stroke: string; fill: string }> = {
@@ -69,11 +82,66 @@ const escapeHtml = (str = ''): string =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
+/** Extract the first (M) and last (L/etc.) coordinates from an SVG path string */
+const getPathEndpoints = (path: string): [Point, Point] | null => {
+  const nums = path.match(/-?\d+(?:\.\d+)?/g)?.map(Number);
+  if (!nums || nums.length < 4) return null;
+  return [
+    { x: nums[0], y: nums[1] },
+    { x: nums[nums.length - 2], y: nums[nums.length - 1] },
+  ];
+};
+
+/** Shortest distance from a point to a rectangle (0 if inside or on edge) */
+const distanceToRect = (p: Point, r: Rect): number => {
+  const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.width));
+  const dy = Math.max(r.y - p.y, 0, p.y - (r.y + r.height));
+  return Math.hypot(dx, dy);
+};
+
+/** Resolve an endpoint coordinate to the closest node, falling back to a group border */
+const resolveEndpoint = (
+  pt: Point,
+  nodes: DiagramNode[],
+  groups: Rect[]
+): string | null => {
+  const NODE_SNAP_PX = 16;
+
+  let bestNode: { id: string; dist: number } | null = null;
+  for (const n of nodes) {
+    const dist = distanceToRect(pt, n);
+    if (!bestNode || dist < bestNode.dist) {
+      bestNode = { id: n.id, dist };
+    }
+  }
+  if (bestNode && bestNode.dist <= NODE_SNAP_PX) {
+    return bestNode.id;
+  }
+
+  // Fallback: edge attaches directly to a group container (e.g. bitbucket-to-report)
+  let bestGroup: { id: string; dist: number } | null = null;
+  for (const g of groups) {
+    const dist = distanceToRect(pt, g);
+    if (!bestGroup || dist < bestGroup.dist) {
+      bestGroup = { id: g.id, dist };
+    }
+  }
+  return bestGroup?.id ?? bestNode?.id ?? null;
+};
+
 const formatNode = (node: DiagramNode): string => {
   const parts: string[] = [`<b>${escapeHtml(node.title)}</b>`];
   if (node.subtitle) parts.push(escapeHtml(node.subtitle));
   if (node.note) parts.push(`<i>${escapeHtml(node.note)}</i>`);
-  return `${node.id}["${parts.join('<br/>')}"]`;
+  const label = `"${parts.join('<br/>')}"`;
+
+  // Use double-border subroutine shape for "stacked": true nodes
+  return node.stacked ? `${node.id}[[${label}]]` : `${node.id}[${label}]`;
+};
+
+const formatArrow = (edge: DiagramEdge): string => {
+  if (edge.bidirectional) return edge.dashed ? '<-.->' : '<-->';
+  return edge.dashed ? '-.->' : '-->';
 };
 
 /**
@@ -81,22 +149,24 @@ const formatNode = (node: DiagramNode): string => {
  */
 export function jsonToMermaid(data: ArchitectureDiagram): string {
   const lines: string[] = [];
+  const allNodes = data.nodes ?? [];
 
   if (data.title) {
     lines.push('---', `title: ${data.title}`, '---');
   }
   lines.push('flowchart LR');
 
-  // 1. Group nodes into their enclosing subgraph by bounding-box center point
+  // 1. Group nodes into their enclosing subgraph by center point
   const groupBuckets: Array<{ id: string; group: DiagramGroup; nodes: DiagramNode[] }> =
     (data.groups ?? []).map((group, i) => ({
       id: `g_${i}`,
       group,
       nodes: [],
     }));
+  const groupRects: Rect[] = groupBuckets.map(({ id, group }) => ({ id, ...group }));
   const ungroupedNodes: DiagramNode[] = [];
 
-  for (const node of data.nodes ?? []) {
+  for (const node of allNodes) {
     const cx = node.x + node.width / 2;
     const cy = node.y + node.height / 2;
 
@@ -127,19 +197,34 @@ export function jsonToMermaid(data: ArchitectureDiagram): string {
 
   lines.push('');
 
-  // 3. Render edges and track indices by tone for linkStyle
+  // 3. Render edges using SVG path coordinates to match real node/group IDs
   const edgesByTone: Partial<Record<Tone, number[]>> = {};
-  (data.edges ?? []).forEach((edge, index) => {
-    const [from, to] = edge.id.split('-to-');
-    if (!from || !to) return;
+  let edgeIndex = 0;
 
-    const arrow = edge.dashed ? '-.->' : '-->';
+  for (const edge of data.edges ?? []) {
+    let from: string | null = null;
+    let to: string | null = null;
+
+    const endpoints = getPathEndpoints(edge.path);
+    if (endpoints) {
+      from = resolveEndpoint(endpoints[0], allNodes, groupRects);
+      to = resolveEndpoint(endpoints[1], allNodes, groupRects);
+    } else {
+      // Fallback to id parsing if path is missing
+      const [idFrom, idTo] = edge.id.split('-to-');
+      from = idFrom || null;
+      to = idTo || null;
+    }
+
+    if (!from || !to) continue;
+
+    const arrow = formatArrow(edge);
     const label = edge.label?.text ? `|"${escapeHtml(edge.label.text)}"|` : '';
     lines.push(`    ${from} ${arrow}${label} ${to}`);
 
-    const tone: Tone = edge.tone ?? 'neutral';
-    (edgesByTone[tone] ??= []).push(index);
-  });
+    const tone: Tone = edge.tone ?? edge.label?.tone ?? 'neutral';
+    (edgesByTone[tone] ??= []).push(edgeIndex++);
+  }
 
   lines.push('');
 
