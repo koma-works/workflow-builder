@@ -3,6 +3,7 @@
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import {
   Braces,
+  Check,
   Code,
   CopyCheck,
   Download,
@@ -111,6 +112,7 @@ function Editor({
   const [storedSelection, setSelection] = useState<Selection>(NOTHING);
   const [view, setView] = useState<View>("canvas");
   const [importErrors, setImportErrors] = useState<string[]>([]);
+  const [mermaidCode, setMermaidCode] = useState<string | null>(null);
   const { screenToFlowPosition, flowToScreenPosition, fitView } =
     useReactFlow();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -248,6 +250,14 @@ function Editor({
     return () => window.removeEventListener("keydown", listen);
   }, []);
 
+  const handleCopyMermaid = () => {
+    const code = jsonToMermaid(saved);
+    setMermaidCode(code);
+    navigator.clipboard.writeText(code);
+
+    setTimeout(() => setMermaidCode(null), 3000);
+  };
+
   return (
     <div className={`dgm dgm-editor ${className}`} ref={rootRef}>
       <div className="dgm-toolbar">
@@ -370,12 +380,12 @@ function Editor({
         </div>
       )}
       {view === "mermaid" && (
-        <div className="dgm-mermaid space-y-2 gap-2 flex flex-col w-full relative">
-          <Button className="w-fit absolute right-4 top-4" variant="outline" onClick={() => navigator.clipboard.writeText(jsonToMermaid(saved))}>
-            <CopyCheck />
-            Copy Mermaid code
+        <div className="dgm-mermaid space-y-2 gap-2 flex flex-col w-full relative h-full mb-10">
+          <Button className="absolute right-4 top-4" size="icon" variant="default" onClick={handleCopyMermaid} >
+
+            {mermaidCode === null ? <CopyCheck className="h-4 w-4" /> : <Check className="h-4 w-4 scale-[1.2] animate-in fade-in-0 duration-300" />}
           </Button>
-          <pre className="bg-muted p-4 rounded-md font-mono text-sm">{jsonToMermaid(saved)}</pre>
+          <pre className="bg-muted p-4 rounded-md font-mono text-sm overflow-auto max-h-[calc(100dvh-10rem)]">{jsonToMermaid(saved)}</pre>
         </div>
       )}
     </div>
