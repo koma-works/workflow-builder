@@ -335,7 +335,8 @@ const useAuthHandlers = (options: AuthHandlersOptions): UseAuthHandlers => {
   ) => {
     try {
       setLoadingProvider(provider);
-      await signIn.social({ provider, callbackURL: window.location.pathname });
+      const { pathname, search } = window.location;
+      await signIn.social({ provider, callbackURL: `${pathname}${search}` });
     } catch {
       toast.error(`Failed to sign in with ${getProviderLabel(provider)}`);
       setLoadingProvider(null);

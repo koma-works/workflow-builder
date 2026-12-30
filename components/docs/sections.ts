@@ -2,6 +2,7 @@ import {
   BotMessageSquare,
   FolderGit2,
   LifeBuoy,
+  MonitorSmartphone,
   Network,
   Plug,
   Rocket,
@@ -50,6 +51,13 @@ export const DOCS_SECTIONS = [
     icon: BotMessageSquare,
     title: "Agent",
     description: "What you can ask the agent, and what it may do on its own.",
+  },
+  {
+    slug: "ai-apps",
+    icon: MonitorSmartphone,
+    title: "AI apps",
+    description:
+      "Use projects, tickets and workflows from Claude Code, Cursor and others.",
   },
   {
     slug: "groups",

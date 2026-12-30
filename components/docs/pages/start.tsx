@@ -76,7 +76,7 @@ export function StartPage() {
               id: "menu",
               cells: [
                 "User menu, top right",
-                "Switch group, and open Connections, Groups, API Keys and the theme.",
+                "Switch group, and open Connections, Connected Apps, Groups, API Keys and the theme.",
               ],
             },
           ]}

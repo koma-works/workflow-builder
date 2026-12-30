@@ -1,9 +1,13 @@
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
-import { customSession, genericOAuth } from "better-auth/plugins";
+import { customSession, genericOAuth, jwt } from "better-auth/plugins";
 import { brand } from "@/brand/config";
 import { isAiGatewayManagedKeysEnabled } from "./ai-gateway/config";
+import { getBaseURL } from "./base-url";
 import { db } from "./db";
 import {
   addUserToGroup,
@@ -16,6 +20,14 @@ import {
 } from "./db/groups";
 import {
   accounts,
+  jwks,
+  oauthAccessTokens,
+  oauthClientAssertions,
+  oauthClientResources,
+  oauthClients,
+  oauthConsents,
+  oauthRefreshTokens,
+  oauthResources,
   sessions,
   users,
   verifications,
@@ -25,6 +37,7 @@ import {
   workflows,
 } from "./db/schema";
 import { groupLogoUrl, type SessionGroup } from "./groups-shared";
+import { getMcpUrl, MCP_SCOPES } from "./mcp/config";
 
 // Construct schema object for drizzle adapter
 const schema = {
@@ -32,35 +45,19 @@ const schema = {
   session: sessions,
   account: accounts,
   verification: verifications,
+  jwks,
+  oauthAccessToken: oauthAccessTokens,
+  oauthClient: oauthClients,
+  oauthClientAssertion: oauthClientAssertions,
+  oauthClientResource: oauthClientResources,
+  oauthConsent: oauthConsents,
+  oauthRefreshToken: oauthRefreshTokens,
+  oauthResource: oauthResources,
   workflows,
   workflowExecutions,
   workflowExecutionLogs,
   workflowExecutionsRelations,
 };
-
-// Determine the base URL for authentication
-// This supports Vercel Preview deployments with dynamic URLs
-function getBaseURL() {
-  // Priority 1: Explicit BETTER_AUTH_URL (set manually for production/dev)
-  if (process.env.BETTER_AUTH_URL) {
-    return process.env.BETTER_AUTH_URL;
-  }
-
-  // Priority 2: NEXT_PUBLIC_APP_URL
-  if (process.env.NEXT_PUBLIC_APP_URL) {
-    return process.env.NEXT_PUBLIC_APP_URL;
-  }
-
-  // Priority 3: Check if we're on Vercel (for preview deployments)
-  if (process.env.VERCEL_URL) {
-    // VERCEL_URL doesn't include protocol, so add it
-    // Use https for Vercel deployments (both production and preview)
-    return `https://${process.env.VERCEL_URL}`;
-  }
-
-  // Fallback: Local development
-  return "http://localhost:3000";
-}
 
 type HookContext = {
   getCookie?: (key: string) => string | null | undefined;
@@ -136,8 +133,36 @@ const plugins = [
     : []),
 ];
 
+/**
+ * Lets AI apps such as Claude Code connect to the MCP server. The person signs
+ * in here and agrees, and the app gets a token that works only for that.
+ */
+function getMcpPlugins(resource: string) {
+  return [
+    // Signs the tokens. Sessions must not become tokens of their own.
+    jwt({ disableSettingJwtHeader: true }),
+    mcp({
+      loginPage: "/connect/sign-in",
+      consentPage: "/connect",
+      resource,
+      scopes: MCP_SCOPES,
+      // Most apps still register themselves. Anyone can do that under any
+      // name, so the consent page says where the answer is sent.
+      allowDynamicClientRegistration: true,
+      allowUnauthenticatedClientRegistration: true,
+      clientRegistrationDefaultApplicationType: "infer",
+    }),
+    // Newer apps are known by the address of a document they publish
+    cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
+  ];
+}
+
+const mcpUrl = getMcpUrl();
+
 export const auth = betterAuth({
   baseURL: getBaseURL(),
+  // Would turn a session into a token that the MCP server accepts
+  disabledPaths: ["/token"],
   trustedOrigins: [...brand.trustedOrigins, "http://localhost:3000"],
   database: drizzleAdapter(db, {
     provider: "pg",
@@ -161,6 +186,7 @@ export const auth = betterAuth({
   },
   plugins: [
     ...plugins,
+    ...(mcpUrl ? getMcpPlugins(mcpUrl) : []),
     // Add the user's groups (with logo URLs) and the active group to the
     // get-session response
     customSession(async ({ user, session }) => {

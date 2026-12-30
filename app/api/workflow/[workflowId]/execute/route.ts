@@ -1,28 +1,16 @@
-import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { start } from "workflow/api";
-import { denyRun } from "@/lib/api/group-route-helpers";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { getWorkflowAccess } from "@/lib/db/groups";
-import { validateWorkflowIntegrations } from "@/lib/db/integrations";
-import { workflowExecutions, workflows } from "@/lib/db/schema";
+import { ProjectError } from "@/lib/projects/project-error";
+import {
+  getRunnableWorkflow,
+  type RunPlan,
+  startRun,
+} from "@/lib/run-workflow";
 import {
   fillEmptyRequiredFields,
   getNodeReferences,
-  markSingleNodeRun,
 } from "@/lib/single-node-run";
-import { upgradeNodes } from "@/lib/upgrade-nodes";
-import {
-  executeWorkflow,
-  type WorkflowExecutionInput,
-} from "@/lib/workflow-executor.workflow";
-import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow-store";
-
-type RunPlan = Pick<
-  WorkflowExecutionInput,
-  "nodes" | "edges" | "triggerInput" | "singleNode"
->;
+import type { WorkflowNode } from "@/lib/workflow-store";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -70,53 +58,6 @@ function planSingleNodeRun(
   };
 }
 
-async function executeWorkflowBackground(
-  executionId: string,
-  workflowId: string,
-  plan: RunPlan
-) {
-  try {
-    console.log("[Workflow Execute] Starting execution:", executionId);
-
-    // SECURITY: We pass only the workflowId as a reference
-    // Steps will fetch credentials internally using fetchWorkflowCredentials(workflowId)
-    // This prevents credentials from being logged in Vercel's observability
-    console.log("[Workflow Execute] Calling executeWorkflow with:", {
-      nodeCount: plan.nodes.length,
-      edgeCount: plan.edges.length,
-      hasExecutionId: !!executionId,
-      workflowId,
-    });
-
-    // Use start() from workflow/api to properly execute the workflow
-    start(executeWorkflow, [
-      {
-        ...plan,
-        executionId,
-        workflowId, // Pass workflow ID so steps can fetch credentials
-      },
-    ]);
-
-    console.log("[Workflow Execute] Workflow started successfully");
-  } catch (error) {
-    console.error("[Workflow Execute] Error during execution:", error);
-    console.error(
-      "[Workflow Execute] Error stack:",
-      error instanceof Error ? error.stack : "N/A"
-    );
-
-    // Update execution record with error
-    await db
-      .update(workflowExecutions)
-      .set({
-        status: "error",
-        error: error instanceof Error ? error.message : "Unknown error",
-        completedAt: new Date(),
-      })
-      .where(eq(workflowExecutions.id, executionId));
-  }
-}
-
 export async function POST(
   request: Request,
   context: { params: Promise<{ workflowId: string }> }
@@ -133,30 +74,14 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Get workflow and verify ownership
-    const workflow = await db.query.workflows.findFirst({
-      where: eq(workflows.id, workflowId),
-    });
-
-    if (!workflow) {
-      return NextResponse.json(
-        { error: "Workflow not found" },
-        { status: 404 }
-      );
-    }
-
-    const access = await getWorkflowAccess(workflow.id, session.user.id);
-    if (!access?.canEdit) {
-      return denyRun(access);
-    }
+    const workflow = await getRunnableWorkflow(workflowId, session.user.id);
 
     // Parse request body
     const parsedBody: unknown = await request.json().catch(() => ({}));
     const body = isRecord(parsedBody) ? parsedBody : {};
 
     let plan: RunPlan = {
-      nodes: upgradeNodes(workflow.nodes as WorkflowNode[]),
-      edges: workflow.edges as WorkflowEdge[],
+      ...workflow,
       triggerInput: isRecord(body.input) ? body.input : {},
     };
     // A nodeId, even an invalid one, must never start the full workflow
@@ -171,46 +96,17 @@ export async function POST(
       plan = result.plan;
     }
 
-    // Validate that the current user may use every integration in this run
-    const validation = await validateWorkflowIntegrations(
-      plan.nodes,
-      session.user.id
-    );
-    if (!validation.valid) {
-      console.error(
-        "[Workflow Execute] Invalid integration references:",
-        validation.invalidIds
-      );
-      return NextResponse.json(
-        { error: "Workflow contains invalid integration references" },
-        { status: 403 }
-      );
-    }
-
-    // Create execution record
-    const [execution] = await db
-      .insert(workflowExecutions)
-      .values({
-        workflowId,
-        userId: session.user.id,
-        status: "running",
-        input: plan.singleNode
-          ? markSingleNodeRun(plan.triggerInput ?? {}, plan.nodes[0])
-          : plan.triggerInput,
-      })
-      .returning();
-
-    console.log("[API] Created execution:", execution.id);
-
-    // Execute the workflow in the background (don't await)
-    executeWorkflowBackground(execution.id, workflowId, plan);
+    const executionId = await startRun(workflowId, session.user.id, plan);
 
     // Return immediately with the execution ID
-    return NextResponse.json({
-      executionId: execution.id,
-      status: "running",
-    });
+    return NextResponse.json({ executionId, status: "running" });
   } catch (error) {
+    if (error instanceof ProjectError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
     console.error("Failed to start workflow execution:", error);
     return NextResponse.json(
       {

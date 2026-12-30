@@ -12,6 +12,7 @@
     ".": "./src/index.ts",
     "./format": "./src/format.ts",
     "./layout": "./src/layout.ts",
+    "./mermaid": "./src/mermaid.ts",
     "./styles.css": "./src/styles.css"
   },
   "dependencies": {

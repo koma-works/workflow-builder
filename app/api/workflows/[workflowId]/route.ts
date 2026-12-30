@@ -52,7 +52,7 @@ export async function GET(
 
     // First, try to find the workflow
     const workflow = await db.query.workflows.findFirst({
-      where: eq(workflows.id, workflowId),
+      where: eq(workflows.id, workflowId as string),
     });
 
     if (!workflow) {

@@ -7,6 +7,7 @@ React components to show and edit architecture diagrams that are stored as JSON.
 - `@komaworks/diagram-editor/format` has the types and checks, without React, so servers can use it.
 
 - `@komaworks/diagram-editor/layout` turns a list of boxes and connections into a diagram, also without React.
+- `@komaworks/diagram-editor/mermaid` turns a diagram into a Mermaid flowchart, also without React.
 
 The package doesn't save anything and knows nothing about users or permissions. That is up to the app.
 

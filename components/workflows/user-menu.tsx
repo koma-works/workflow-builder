@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Bot,
   Check,
   Key,
   LogOut,
@@ -17,6 +18,7 @@ import {
   isSingleProviderSignInInitiated,
 } from "@/components/auth/dialog";
 import { ApiKeysOverlay } from "@/components/overlays/api-keys-overlay";
+import { ConnectedAppsOverlay } from "@/components/overlays/connected-apps-overlay";
 import { GroupLogo, GroupsOverlay } from "@/components/overlays/groups-overlay";
 import { IntegrationsOverlay } from "@/components/overlays/integrations-overlay";
 import { useOverlay } from "@/components/overlays/overlay-provider";
@@ -202,6 +204,10 @@ export const UserMenu = () => {
         <DropdownMenuItem onClick={() => openOverlay(ApiKeysOverlay)}>
           <Key className="size-4" />
           <span>API Keys</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => openOverlay(ConnectedAppsOverlay)}>
+          <Bot className="size-4" />
+          <span>Connected Apps</span>
         </DropdownMenuItem>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>

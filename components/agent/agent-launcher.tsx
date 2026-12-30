@@ -174,5 +174,9 @@ function AgentSheet({ userId }: { userId: string }) {
 export function AgentLauncher() {
   const { data: session } = useSession();
   const userId = session?.user.id;
-  return userId ? <AgentSheet key={userId} userId={userId} /> : null;
+  // That page is only for deciding about another app
+  const isConnecting = usePathname().startsWith("/connect");
+  return userId && !isConnecting ? (
+    <AgentSheet key={userId} userId={userId} />
+  ) : null;
 }

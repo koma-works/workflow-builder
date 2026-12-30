@@ -2,6 +2,7 @@ import "server-only";
 
 import { tool } from "ai";
 import { z } from "zod";
+import { getActionApproval } from "@/lib/action-approval";
 import { ASK_FIRST_KEY } from "@/lib/approval-shared";
 import { getAgentRun, listAgentRuns } from "@/lib/db/agent";
 import { getAccessibleWorkflow } from "@/lib/db/groups";
@@ -141,6 +142,9 @@ function describeStep({ id, data }: WorkflowNode) {
     name: data.label || data.config?.actionType || data.type,
     action: data.config?.actionType,
     asksFirst: data.config?.[ASK_FIRST_KEY] === "true",
+    // Such as sending an email
+    cantBeUndone:
+      getActionApproval(data.config?.actionType as string)?.isFinal === true,
     isOff: data.enabled === false,
   };
 }
@@ -289,7 +293,7 @@ async function readProjects(scope: ProjectScope): Promise<ReadResult> {
 }
 
 /** The Jira connection of the group that can read the project's site */
-async function findJiraConnection(
+export async function findJiraConnection(
   scope: ProjectScope,
   projectKey: string
 ): Promise<string> {

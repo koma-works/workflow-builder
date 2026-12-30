@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ComponentType } from "react";
 import { AgentPage } from "@/components/docs/pages/agent";
+import { AiAppsPage } from "@/components/docs/pages/ai-apps";
 import { ArchitecturePage } from "@/components/docs/pages/architecture";
 import { ConnectionsPage } from "@/components/docs/pages/connections";
 import { GroupsPage } from "@/components/docs/pages/groups";
@@ -17,6 +18,7 @@ const PAGES: Record<Exclude<DocsSlug, "">, ComponentType> = {
   workflows: WorkflowsPage,
   "projects-and-tickets": ProjectsAndTicketsPage,
   agent: AgentPage,
+  "ai-apps": AiAppsPage,
   groups: GroupsPage,
   connections: ConnectionsPage,
   troubleshooting: TroubleshootingPage,

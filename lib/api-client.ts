@@ -5,6 +5,7 @@
 
 import type { DiagramData } from "@komaworks/diagram-editor/format";
 import type { Approval, ApprovalDecision } from "./approval-shared";
+import type { ConnectedApps } from "./connected-apps-shared";
 import type { SavedDiagram, SavedDiagrams } from "./diagrams-shared";
 import type {
   GroupDetails,
@@ -786,8 +787,19 @@ export const diagramApi = {
     apiCall<{ success: boolean }>(`/api/diagrams/${id}`, { method: "DELETE" }),
 };
 
+// AI apps that use the MCP server
+export const connectedAppApi = {
+  list: () => apiCall<ConnectedApps>("/api/connected-apps"),
+  disconnect: (id: string) =>
+    apiCall<{ success: boolean }>(
+      `/api/connected-apps?id=${encodeURIComponent(id)}`,
+      { method: "DELETE" }
+    ),
+};
+
 export const api = {
   aiGateway: aiGatewayApi,
+  connectedApp: connectedAppApi,
   diagram: diagramApi,
   group: groupApi,
   overview: overviewApi,

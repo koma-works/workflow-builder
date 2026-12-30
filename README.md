@@ -118,6 +118,18 @@ Create keys under **API Keys** in the user menu. The full key is shown once.
 - A **personal key** starts the webhooks of workflows you own.
 - A **group key** starts the webhook of any workflow shared with that group.
 
+## Use it from an AI app (MCP)
+
+The app is also an MCP server, so Claude Code, Cursor and other AI apps can read projects, tickets with their repository knowledge and files, diagrams and workflow runs, and start workflows. Open **Connected Apps** in the user menu for the address. For Claude Code:
+
+```bash
+claude mcp add --transport http workflow-builder https://workflows.example.com/api/mcp
+```
+
+Then run `/mcp` in Claude Code and sign in. Each person connects with their own account and sees what they see in the app, in the group they are working in. Members can only read. Any app can ask to connect, but it gets nothing until a person agrees. People can disconnect an app under **Connected Apps**.
+
+The server needs an `https://` address in `BETTER_AUTH_URL`, or localhost. With any other address it is off, and the rest of the app works as usual.
+
 ## Connections and plugins
 
 A plugin adds an outside service to the builder. Add your credentials once under **Connections** in the user menu, then pick that connection in any step. Credentials are encrypted in the database, and steps never fall back to the server's own keys, so each person or group pays for what they use.
