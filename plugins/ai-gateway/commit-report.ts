@@ -246,7 +246,8 @@ export function renderReport({
 
   const period = getPeriod(commits);
   const document = [
-    `## ${title?.trim() || `Changelog${period && `, ${new Date(period).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`}`}`,
+    `## ${title?.trim() || `Changelog${period && 
+      new Date(period) && new Date(period).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) && `, ${new Date(period).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`}`}`,
     commits.length > 0 ? toLine(summary) : "No commits to report.",
     ...sections,
     // Whoever gets the report can't see the warnings of the run
